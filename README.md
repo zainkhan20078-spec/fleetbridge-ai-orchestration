@@ -3,11 +3,13 @@
 **Event-driven AI orchestration for chauffeured-transportation dispatch.** FleetBridge takes booking, invoice and shift events from Limo Anywhere, prices them with fixed rules, has Claude write the message, and leaves a draft for a person to approve.
 
 [![CI](https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/actions/workflows/ci.yml/badge.svg)](https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/actions/workflows/ci.yml)
-![Next.js 16](https://img.shields.io/badge/Next.js-16-000)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle-4169e1)
 
-![FleetBridge demo: events delivered through the pipeline, then reviewed in the outbox](docs/media/demo.gif)
+Built with Next.js 16, TypeScript, PostgreSQL and Claude.
+
+<p align="center">
+  <a href="docs/media/demo.mp4"><img src="docs/media/demo.gif" width="900" alt="Captioned walkthrough of FleetBridge: a booking request and an overdue invoice are turned into drafts, the day is summarised, and each message waits in the outbox for approval"></a>
+</p>
+<p align="center"><sub>21-second walkthrough. <a href="docs/media/demo.mp4">Watch it in full quality (MP4)</a>.</sub></p>
 
 > The demo runs with no third-party credentials. Customers, invoices and drivers are sample data, and every delivery is labelled **simulated**.
 
