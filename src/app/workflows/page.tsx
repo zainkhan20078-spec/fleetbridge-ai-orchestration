@@ -100,8 +100,7 @@ export default async function WorkflowsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Workflow registry"
-        title="Three pipelines. One governed concierge."
+        title="Workflows"
         description="Each module is an isolated, idempotent runner with its own prompt contract, output schema and delivery adapters. All three share the concierge system prompt, the Claude Project knowledge base and the deterministic pricing guardrail."
       />
 
@@ -119,7 +118,7 @@ export default async function WorkflowsPage() {
                   <div>
                     <p className="eyebrow">Module {spec.letter}</p>
                     <h2 className="display text-[18px] leading-tight text-ivory">{spec.title}</h2>
-                    <p className="mono mt-1.5 text-[10px] text-[#8d939b]">{spec.trigger}</p>
+                    <p className="mono mt-1.5 text-[12px] text-[#8d939b]">{spec.trigger}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -139,22 +138,22 @@ export default async function WorkflowsPage() {
                 <div className="space-y-3">
                   <div>
                     <p className="eyebrow">Input contract</p>
-                    <p className="mono mt-1 text-[10.5px] leading-relaxed text-[#c3c8cf]">{spec.input}</p>
+                    <p className="mono mt-1 text-[12px] leading-relaxed text-[#c3c8cf]">{spec.input}</p>
                   </div>
                   <div>
                     <p className="eyebrow">AI processing</p>
-                    <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{spec.ai}</p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-muted">{spec.ai}</p>
                   </div>
                   <div>
                     <p className="eyebrow">Output</p>
-                    <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{spec.output}</p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-muted">{spec.output}</p>
                   </div>
                   <div>
                     <p className="eyebrow">Failure handling</p>
-                    <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{spec.errors}</p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-muted">{spec.errors}</p>
                   </div>
                 </div>
-                <pre className="code-block scroll-thin text-[9.5px] leading-[1.6]">{spec.flow}</pre>
+                <pre className="code-block scroll-thin text-[12px] leading-[1.6]">{spec.flow}</pre>
               </div>
 
               {moduleRuns.length > 0 ? (
@@ -176,25 +175,25 @@ export default async function WorkflowsPage() {
                       <tbody>
                         {moduleRuns.slice(0, 6).map((run) => (
                           <tr key={run.id}>
-                            <td className="mono whitespace-nowrap text-[10px] text-[#9aa0a8]">
+                            <td className="mono whitespace-nowrap text-[12px] text-[#9aa0a8]">
                               {formatDateTime(run.startedAt)}
                             </td>
-                            <td className="mono text-[10px] uppercase text-[#9aa0a8]">{run.trigger}</td>
+                            <td className="mono text-[12px] text-[#9aa0a8]">{run.trigger}</td>
                             <td>
                               <StatusPill status={run.status} />
                             </td>
-                            <td className="mono text-[10px] uppercase text-[#9aa0a8]">{run.mode}</td>
-                            <td className="mono text-[10px] text-[#9aa0a8]">{run.latencyMs}ms</td>
-                            <td className="mono text-[10px] text-[#9aa0a8]">{run.retries}</td>
-                            <td className="max-w-[420px] text-[11px] leading-relaxed text-[#c3c8cf]">
+                            <td className="mono text-[12px] text-[#9aa0a8]">{run.mode}</td>
+                            <td className="mono text-[12px] text-[#9aa0a8]">{run.latencyMs}ms</td>
+                            <td className="mono text-[12px] text-[#9aa0a8]">{run.retries}</td>
+                            <td className="max-w-[420px] text-[12px] leading-relaxed text-[#c3c8cf]">
                               {run.summary ?? "—"}
                             </td>
                             <td>
                               <Link
                                 href={`/workflows/${run.id}`}
-                                className="text-[10px] uppercase tracking-[0.13em] text-gold hover:text-ivory"
+                                className="text-[12px] text-gold hover:text-ivory"
                               >
-                                Trace →
+                                Trace
                               </Link>
                             </td>
                           </tr>
@@ -234,19 +233,19 @@ export default async function WorkflowsPage() {
                   const anomalies = audit.anomalies as unknown[];
                   return (
                     <tr key={audit.id}>
-                      <td className="mono whitespace-nowrap text-[10px] text-[#9aa0a8]">
+                      <td className="mono whitespace-nowrap text-[12px] text-[#9aa0a8]">
                         {formatDateTime(audit.auditDate)}
                       </td>
                       <td className="mono text-[12px] text-gold">{Number.parseFloat(audit.overallScore).toFixed(1)}</td>
-                      <td className="mono text-[11px] text-ivory">{Number.parseFloat(audit.toneScore).toFixed(1)} / 5</td>
-                      <td className="text-[11px] text-[#c3c8cf]">{audit.responseTimeGrade}</td>
-                      <td className="mono text-[11px] text-ivory">
+                      <td className="mono text-[12px] text-ivory">{Number.parseFloat(audit.toneScore).toFixed(1)} / 5</td>
+                      <td className="text-[12px] text-[#c3c8cf]">{audit.responseTimeGrade}</td>
+                      <td className="mono text-[12px] text-ivory">
                         {formatUsd(Number(kpis.revenue_estimate ?? 0))}
                       </td>
-                      <td className="mono text-[11px] text-ivory">{String(kpis.total_trips ?? 0)}</td>
-                      <td className="max-w-[440px] text-[11px] leading-relaxed text-muted">
+                      <td className="mono text-[12px] text-ivory">{String(kpis.total_trips ?? 0)}</td>
+                      <td className="max-w-[440px] text-[12px] leading-relaxed text-muted">
                         {audit.narrative}
-                        <span className="mono mt-1 block text-[9px] uppercase text-[#71777f]">
+                        <span className="mono mt-1 block text-[12px] text-[#71777f]">
                           {anomalies.length} anomalies
                         </span>
                       </td>

@@ -30,10 +30,6 @@ body {
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  background-image:
-    radial-gradient(900px 420px at 88% -8%, rgba(201, 171, 109, 0.09), transparent 62%),
-    radial-gradient(700px 380px at 4% 0%, rgba(90, 110, 140, 0.08), transparent 60%);
-  background-attachment: fixed;
 }
 
 ::selection {
@@ -65,11 +61,8 @@ body {
 }
 
 .eyebrow {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: #8d7746;
+  font-size: 12px;
+  color: #a8925f;
 }
 
 .gold-rule {
@@ -87,10 +80,8 @@ body {
   justify-content: center;
   gap: 0.5rem;
   border-radius: 3px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
   padding: 0.62rem 0.95rem;
   transition: all 140ms ease;
   cursor: pointer;
@@ -159,11 +150,9 @@ body {
 
 .table-grid thead th {
   text-align: left;
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #7d838c;
+  font-size: 12px;
+  font-weight: 500;
+  color: #969ca5;
   padding: 0.55rem 0.9rem;
   border-bottom: 1px solid #24272e;
   white-space: nowrap;
@@ -230,8 +219,8 @@ body {
   border-radius: 3px;
   border-left: 2px solid transparent;
   color: #a9aeb6;
-  font-size: 12.5px;
-  transition: all 130ms ease;
+  font-size: 14px;
+  transition: background 130ms ease, color 130ms ease;
 }
 
 .nav-link:hover {

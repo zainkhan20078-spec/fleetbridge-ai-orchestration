@@ -200,8 +200,7 @@ export default function ArchitecturePage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Enterprise architecture"
-        title="Hybrid automation, governed by humans and deterministic pricing."
+        title="Architecture"
         description="Limo Anywhere remains the system of record. This layer owns validation, reconciliation, composition and delivery. Claude writes in the house voice; it never prices a trip, never sends a guest message, and never invents an operational fact."
         actions={
           <>
@@ -221,12 +220,12 @@ export default function ArchitecturePage() {
         action={<CopyButton value={TOPOLOGY} label="Copy diagram" />}
         bodyClassName="p-3"
       >
-        <pre className="code-block scroll-thin text-[9px] leading-[1.5]">{TOPOLOGY}</pre>
+        <pre className="code-block scroll-thin text-[12px] leading-[1.5]">{TOPOLOGY}</pre>
       </Panel>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Panel title="Claude call discipline" eyebrow="Timeouts · backoff · degradation" bodyClassName="p-3">
-          <pre className="code-block scroll-thin text-[9.5px] leading-[1.6]">{RETRY_FLOW}</pre>
+          <pre className="code-block scroll-thin text-[12px] leading-[1.6]">{RETRY_FLOW}</pre>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {[
               { label: "Model", value: ANTHROPIC_CONFIG.model },
@@ -235,12 +234,12 @@ export default function ArchitecturePage() {
               { label: "Backoff", value: `${ANTHROPIC_CONFIG.baseBackoffMs}→${ANTHROPIC_CONFIG.maxBackoffMs} ms` },
             ].map((item) => (
               <div key={item.label} className="panel-flat px-2.5 py-2">
-                <p className="text-[8.5px] uppercase tracking-[0.12em] text-[#71777f]">{item.label}</p>
-                <p className="mono mt-1 text-[11px] text-ivory">{item.value}</p>
+                <p className="text-[12px] text-[#71777f]">{item.label}</p>
+                <p className="mono mt-1 text-[12px] text-ivory">{item.value}</p>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[11px] leading-relaxed text-muted">
+          <p className="mt-3 text-[12px] leading-relaxed text-muted">
             Every run persists mode (live / degraded / simulated), retries, latency and token counts. A degraded run
             still produces a reviewable draft, so a Claude outage never stops dispatch.
           </p>
@@ -259,12 +258,12 @@ export default function ArchitecturePage() {
               <tbody>
                 {ENDPOINTS.map((endpoint) => (
                   <tr key={endpoint.path}>
-                    <td className="mono whitespace-nowrap text-[9.5px] uppercase text-gold">{endpoint.method}</td>
+                    <td className="mono whitespace-nowrap text-[12px] text-gold">{endpoint.method}</td>
                     <td>
-                      <p className="mono text-[10px] text-ivory">{endpoint.path}</p>
-                      <p className="mt-1 text-[10.5px] leading-relaxed text-[#8d939b]">{endpoint.purpose}</p>
+                      <p className="mono text-[12px] text-ivory">{endpoint.path}</p>
+                      <p className="mt-1 text-[12px] leading-relaxed text-[#8d939b]">{endpoint.purpose}</p>
                     </td>
-                    <td className="mono whitespace-nowrap text-[9px] text-[#71777f]">{endpoint.auth}</td>
+                    <td className="mono whitespace-nowrap text-[12px] text-[#71777f]">{endpoint.auth}</td>
                   </tr>
                 ))}
               </tbody>
@@ -286,15 +285,15 @@ export default function ArchitecturePage() {
             <tbody>
               {ENV_VARS.map((variable) => (
                 <tr key={variable.key}>
-                  <td className="mono whitespace-nowrap text-[10px] text-gold">{variable.key}</td>
-                  <td className="whitespace-nowrap text-[10.5px] text-[#9aa0a8]">{variable.required}</td>
-                  <td className="text-[11px] leading-relaxed text-[#c3c8cf]">{variable.purpose}</td>
+                  <td className="mono whitespace-nowrap text-[12px] text-gold">{variable.key}</td>
+                  <td className="whitespace-nowrap text-[12px] text-[#9aa0a8]">{variable.required}</td>
+                  <td className="text-[12px] leading-relaxed text-[#c3c8cf]">{variable.purpose}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-[11px] leading-relaxed text-muted">
+        <p className="mt-3 text-[12px] leading-relaxed text-muted">
           A full template ships in <span className="mono text-gold">.env.example</span>. The application boots and
           demonstrates every pipeline without credentials, labelling all delivery as simulated.
         </p>
@@ -307,8 +306,8 @@ export default function ArchitecturePage() {
           action={<CopyButton value={XML_SCHEMA} label="Copy XML" />}
           bodyClassName="p-3"
         >
-          <pre className="code-block scroll-thin text-[9px] leading-[1.55]">{XML_SCHEMA}</pre>
-          <p className="mt-3 text-[11px] leading-relaxed text-muted">
+          <pre className="code-block scroll-thin text-[12px] leading-[1.55]">{XML_SCHEMA}</pre>
+          <p className="mt-3 text-[12px] leading-relaxed text-muted">
             Live versions are editable on the Knowledge Base page. The same tags are consumed by the runtime system
             prompt and can be uploaded to a Claude Project as knowledge artifacts.
           </p>
@@ -321,7 +320,7 @@ export default function ArchitecturePage() {
             action={<CopyButton value={CURL_EXAMPLE} label="Copy" />}
             bodyClassName="p-3"
           >
-            <pre className="code-block scroll-thin text-[9px] leading-[1.55]">{CURL_EXAMPLE}</pre>
+            <pre className="code-block scroll-thin text-[12px] leading-[1.55]">{CURL_EXAMPLE}</pre>
           </Panel>
 
           <Panel
@@ -330,8 +329,8 @@ export default function ArchitecturePage() {
             action={<CopyButton value={CRON_CONFIG} label="Copy" />}
             bodyClassName="p-3"
           >
-            <pre className="code-block scroll-thin text-[9.5px]">{CRON_CONFIG}</pre>
-            <ul className="mt-3 space-y-1.5 text-[11px] leading-relaxed text-muted">
+            <pre className="code-block scroll-thin text-[12px]">{CRON_CONFIG}</pre>
+            <ul className="mt-3 space-y-1.5 text-[12px] leading-relaxed text-muted">
               <li>· AR sweep 06:00 PT on weekdays; idempotent and escalates only unescalated balances.</li>
               <li>· Daily audit at 06:00 PT; the batch window is the trailing 24 hours.</li>
               <li>· Both accept GET for Vercel Cron and POST for Cloud Scheduler or cron-job.org.</li>
@@ -342,7 +341,7 @@ export default function ArchitecturePage() {
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Panel title="Governance" eyebrow="Non-negotiables">
-          <ul className="space-y-2 text-[11.5px] leading-relaxed text-muted">
+          <ul className="space-y-2 text-[12px] leading-relaxed text-muted">
             <li>· Gmail scope is <span className="mono text-gold">gmail.compose</span> — the codebase has no send call.</li>
             <li>· Guests are never told that drafting was automated.</li>
             <li>· Pricing arithmetic never crosses the model boundary.</li>
@@ -351,7 +350,7 @@ export default function ArchitecturePage() {
           </ul>
         </Panel>
         <Panel title="Reliability" eyebrow="Failure modes">
-          <ul className="space-y-2 text-[11.5px] leading-relaxed text-muted">
+          <ul className="space-y-2 text-[12px] leading-relaxed text-muted">
             <li>· Duplicate deliveries: unique (source, event_id) index, HTTP 200 to stop provider retries.</li>
             <li>· Malformed payloads: persisted, marked failed, replayable from the console.</li>
             <li>· Claude outage: deterministic composer, run labelled degraded.</li>
@@ -360,7 +359,7 @@ export default function ArchitecturePage() {
           </ul>
         </Panel>
         <Panel title="Scaling path" eyebrow="Next increments">
-          <ul className="space-y-2 text-[11.5px] leading-relaxed text-muted">
+          <ul className="space-y-2 text-[12px] leading-relaxed text-muted">
             <li>· Move inline webhook processing to a durable queue (QStash / SQS) with the same runner contracts.</li>
             <li>· Add Limo Anywhere outbound reconciliation for fare disputes.</li>
             <li>· Feed the audit to a warehouse for trended tone and latency scoring.</li>
@@ -383,8 +382,8 @@ export default function ArchitecturePage() {
             ["dispatch_audits", "Structured Module C output: scores, KPIs, anomalies, narrative."],
           ].map(([table, purpose]) => (
             <div key={table} className="panel-flat p-3">
-              <p className="mono text-[10px] text-gold">{table}</p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted">{purpose}</p>
+              <p className="mono text-[12px] text-gold">{table}</p>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{purpose}</p>
             </div>
           ))}
         </div>

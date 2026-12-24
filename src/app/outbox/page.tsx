@@ -31,8 +31,7 @@ export default async function OutboxPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Outbox · human approval queue"
-        title="Drafts, alerts and audit rows — exactly as produced."
+        title="Drafts and outbox"
         description="No outbound email is sent by this system. Gmail drafts wait for the reservations desk or controller. Slack posts and Sheets rows are the only live writes, and both are labelled with the producing run id."
       />
 
@@ -41,14 +40,14 @@ export default async function OutboxPage({
           <Link
             key={tab.key || "all"}
             href={tab.key ? `/outbox?kind=${tab.key}` : "/outbox"}
-            className={`rounded-sm border px-2.5 py-1.5 text-[10.5px] transition-colors ${
+            className={`rounded-sm border px-2.5 py-1.5 text-[12px] transition-colors ${
               kind === tab.key
                 ? "border-gold-soft/70 bg-gold/10 text-gold"
                 : "border-hairline text-muted hover:border-gold-soft/40 hover:text-ivory"
             }`}
           >
             {tab.label}
-            <span className="mono ml-1.5 text-[9px] text-[#5d636c]">
+            <span className="mono ml-1.5 text-[12px] text-[#5d636c]">
               {tab.key ? all.filter((row) => row.kind === tab.key).length : all.length}
             </span>
           </Link>
@@ -75,13 +74,13 @@ export default async function OutboxPage({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="mono text-[9px] uppercase tracking-[0.12em] text-gold-soft">
+                      <span className="mono text-[12px] text-gold-soft">
                         {artifact.kind.replace(/_/g, " ")}
                       </span>
                       <StatusPill status={artifact.mode} />
                     </div>
-                    <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-snug text-ivory">{artifact.title}</p>
-                    <p className="mono mt-1 text-[9px] text-[#5d636c]">
+                    <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-ivory">{artifact.title}</p>
+                    <p className="mono mt-1 text-[12px] text-[#5d636c]">
                       {artifact.target} · {formatFullDateTime(artifact.createdAt)}
                     </p>
                   </Link>
@@ -110,11 +109,11 @@ export default async function OutboxPage({
                     {isDraft ? (
                       <div className="letter p-5 sm:p-7">
                         <div className="border-b border-[#d9d2c2] pb-3">
-                          <p className="mono text-[9px] uppercase tracking-[0.18em] text-[#8b8064]">
+                          <p className="mono text-[12px] text-[#8b8064]">
                             Personal Sedan Services · Gmail draft
                           </p>
                           <p className="display mt-1.5 text-[15px] leading-snug text-[#1b1a17]">{selected.title}</p>
-                          <p className="mono mt-1 text-[10px] text-[#6c6555]">
+                          <p className="mono mt-1 text-[12px] text-[#6c6555]">
                             To: {String(metadata.recipient ?? "dispatch")} · Draft only, not sent
                           </p>
                         </div>
@@ -123,12 +122,12 @@ export default async function OutboxPage({
                     ) : isSlack ? (
                       <div className="rounded-sm border border-hairline bg-[#0b0d10] p-4">
                         <div className="flex items-center gap-2">
-                          <span className="grid h-7 w-7 place-items-center rounded-sm bg-gold/15 text-[11px] text-gold">
+                          <span className="grid h-7 w-7 place-items-center rounded-sm bg-gold/15 text-[12px] text-gold">
                             PSS
                           </span>
                           <div>
                             <p className="text-[12px] text-ivory">PSS Automation</p>
-                            <p className="mono text-[9px] text-[#71777f]">{selected.target}</p>
+                            <p className="mono text-[12px] text-[#71777f]">{selected.target}</p>
                           </div>
                           <StatusPill status={selected.mode} />
                         </div>
@@ -137,7 +136,7 @@ export default async function OutboxPage({
                             {selected.body}
                           </p>
                         </div>
-                        <p className="mono mt-3 text-[9px] text-[#5d636c]">
+                        <p className="mono mt-3 text-[12px] text-[#5d636c]">
                           Slack webhook reference: {selected.reference}
                         </p>
                       </div>
@@ -147,10 +146,10 @@ export default async function OutboxPage({
                           <div className="grid gap-2 sm:grid-cols-2">
                             {Object.entries(JSON.parse(selected.body) as Record<string, unknown>).map(([key, value]) => (
                               <div key={key} className="rounded-sm border border-hairline px-2.5 py-2">
-                                <p className="mono text-[8.5px] uppercase tracking-[0.12em] text-[#71777f]">
+                                <p className="mono text-[12px] text-[#71777f]">
                                   {key.replace(/_/g, " ")}
                                 </p>
-                                <p className="mt-1 text-[11px] leading-relaxed text-ivory">{String(value)}</p>
+                                <p className="mt-1 text-[12px] leading-relaxed text-ivory">{String(value)}</p>
                               </div>
                             ))}
                           </div>
@@ -180,9 +179,9 @@ export default async function OutboxPage({
                     {selected.runId ? (
                       <Link
                         href={`/workflows/${selected.runId}`}
-                        className="mt-1 inline-block text-[10px] uppercase tracking-[0.13em] text-gold hover:text-ivory"
+                        className="mt-1 inline-block text-[12px] text-gold hover:text-ivory"
                       >
-                        Inspect producing run →
+                        Inspect producing run
                       </Link>
                     ) : null}
                   </div>
@@ -193,7 +192,7 @@ export default async function OutboxPage({
                 <Panel title="Dispatch verification" eyebrow="Risk flags">
                   <ul className="space-y-2">
                     {(metadata.riskFlags as string[]).map((flag) => (
-                      <li key={flag} className="flex gap-2 text-[11.5px] leading-relaxed text-warn">
+                      <li key={flag} className="flex gap-2 text-[12px] leading-relaxed text-warn">
                         <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-warn" />
                         {flag}
                       </li>

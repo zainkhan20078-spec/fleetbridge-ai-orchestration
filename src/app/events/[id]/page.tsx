@@ -16,7 +16,6 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={`Event · ${event.eventType}`}
         title={event.eventId}
         description={`Received ${formatFullDateTime(event.receivedAt)} via ${event.transport} transport. Signature ${event.signatureStatus}; routing ${event.routing}.`}
         actions={
@@ -34,13 +33,12 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         <StatusPill status={event.signatureStatus} />
         <Badge tone="slate">{event.transport}</Badge>
         <Badge tone="gold">{event.routing}</Badge>
-        {event.error ? <span className="text-[11px] text-bad">{event.error}</span> : null}
+        {event.error ? <span className="text-[12px] text-bad">{event.error}</span> : null}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel
           title="Raw provider payload"
-          eyebrow="Persisted verbatim"
           action={<CopyButton value={JSON.stringify(event.payload, null, 2)} label="Copy JSON" />}
           bodyClassName="p-3"
         >
@@ -49,7 +47,6 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
         <Panel
           title="Canonical model"
-          eyebrow="After validation"
           action={normalized ? <CopyButton value={JSON.stringify(normalized, null, 2)} label="Copy JSON" /> : null}
           bodyClassName="p-3"
         >
@@ -92,14 +89,14 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                       <td>
                         <StatusPill status={run.status} />
                       </td>
-                      <td className="mono text-[10px] uppercase text-[#9aa0a8]">{run.mode}</td>
-                      <td className="mono text-[10px] text-[#9aa0a8]">{run.latencyMs}ms</td>
-                      <td className="mono text-[10px] text-[#9aa0a8]">
+                      <td className="mono text-[12px] text-[#9aa0a8]">{run.mode}</td>
+                      <td className="mono text-[12px] text-[#9aa0a8]">{run.latencyMs}ms</td>
+                      <td className="mono text-[12px] text-[#9aa0a8]">
                         {run.inputTokens + run.outputTokens}
                       </td>
-                      <td className="max-w-[360px] text-[11px] leading-relaxed text-[#c3c8cf]">
+                      <td className="max-w-[360px] text-[12px] leading-relaxed text-[#c3c8cf]">
                         {run.summary ?? "—"}
-                        {run.error ? <span className="mt-1 block text-[10px] text-bad">{run.error}</span> : null}
+                        {run.error ? <span className="mt-1 block text-[12px] text-bad">{run.error}</span> : null}
                       </td>
                     </tr>
                   ))}
@@ -121,7 +118,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
           <Panel title="Generated artifacts" eyebrow="Outbox">
             {artifacts.length === 0 ? (
-              <p className="text-[11.5px] leading-relaxed text-muted">
+              <p className="text-[12px] leading-relaxed text-muted">
                 No artifacts. This event may not produce external output.
               </p>
             ) : (
@@ -129,14 +126,14 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                 {artifacts.map((artifact) => (
                   <li key={artifact.id} className="border-b border-[#1b1e23] pb-2 last:border-b-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="mono text-[9px] uppercase tracking-[0.12em] text-gold-soft">
+                      <span className="mono text-[12px] text-gold-soft">
                         {artifact.kind.replace(/_/g, " ")}
                       </span>
                       <StatusPill status={artifact.mode} />
                     </div>
                     <Link
                       href={`/outbox?artifact=${artifact.id}`}
-                      className="mt-1 block text-[11.5px] text-ivory hover:text-gold"
+                      className="mt-1 block text-[12px] text-ivory hover:text-gold"
                     >
                       {artifact.title}
                     </Link>

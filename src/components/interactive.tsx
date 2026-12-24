@@ -77,7 +77,7 @@ export function ApiActionButton({
         {busy || pending ? (busyLabel ?? "Working…") : label}
       </button>
       {result ? (
-        <p className={`text-[11px] leading-relaxed ${failed ? "text-bad" : "text-good"}`}>{result}</p>
+        <p className={`text-[12px] leading-relaxed ${failed ? "text-bad" : "text-good"}`}>{result}</p>
       ) : null}
     </div>
   );
@@ -88,7 +88,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
   return (
     <button
       type="button"
-      className="btn btn-ghost !px-2 !py-1 !text-[9px]"
+      className="btn btn-ghost !px-2 !py-1 !text-[12px]"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
@@ -167,10 +167,10 @@ export function EventSimulator({ scenarios }: { scenarios: SimulatorScenario[] }
       {active ? (
         <div className="rounded-sm border border-hairline bg-black/20 p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mono text-[10px] uppercase tracking-[0.12em] text-gold">{active.eventType}</span>
-            <span className="mono text-[10px] text-[#71777f]">→ module {active.module}</span>
+            <span className="mono text-[12px] text-gold">{active.eventType}</span>
+            <span className="mono text-[12px] text-[#71777f]">→ module {active.module}</span>
           </div>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-muted">{active.description}</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">{active.description}</p>
         </div>
       ) : null}
       <button type="button" onClick={run} disabled={busy} className="btn btn-gold w-full">
@@ -178,15 +178,15 @@ export function EventSimulator({ scenarios }: { scenarios: SimulatorScenario[] }
       </button>
       {outcome ? (
         <div
-          className={`rounded-sm border p-3 text-[11.5px] leading-relaxed ${
+          className={`rounded-sm border p-3 text-[12px] leading-relaxed ${
             outcome.ok ? "border-good/40 bg-good/[0.06] text-good" : "border-bad/40 bg-bad/[0.06] text-bad"
           }`}
         >
-          {outcome.routed ? <span className="mono mr-2 text-[10px] uppercase">{outcome.routed}</span> : null}
+          {outcome.routed ? <span className="mono mr-2 text-[12px]">{outcome.routed}</span> : null}
           {outcome.text}
         </div>
       ) : null}
-      <p className="mono text-[9.5px] leading-relaxed text-[#5d636c]">
+      <p className="mono text-[12px] leading-relaxed text-[#5d636c]">
         Runs the production consumer · signature recorded as simulated · Claude falls back deterministically when no
         API key is present.
       </p>
@@ -255,7 +255,7 @@ export function KnowledgeEditor({ documents }: { documents: KnowledgeDocView[] }
               setActiveSlug(doc.slug);
               setMessage(null);
             }}
-            className={`rounded-sm border px-2.5 py-1.5 text-[10.5px] transition-colors ${
+            className={`rounded-sm border px-2.5 py-1.5 text-[12px] transition-colors ${
               doc.slug === activeSlug
                 ? "border-gold-soft/70 bg-gold/10 text-gold"
                 : "border-hairline text-muted hover:border-gold-soft/40 hover:text-ivory"
@@ -270,8 +270,8 @@ export function KnowledgeEditor({ documents }: { documents: KnowledgeDocView[] }
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="mono text-[10px] uppercase tracking-[0.14em] text-gold">{active.slug}</p>
-              <p className="mt-1 text-[11.5px] text-muted">{active.description}</p>
+              <p className="mono text-[12px] text-gold">{active.slug}</p>
+              <p className="mt-1 text-[12px] text-muted">{active.description}</p>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" className="btn btn-ghost" onClick={reset} disabled={busy}>
@@ -291,11 +291,11 @@ export function KnowledgeEditor({ documents }: { documents: KnowledgeDocView[] }
             spellCheck={false}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="mono text-[9.5px] text-[#5d636c]">
+            <p className="mono text-[12px] text-[#5d636c]">
               v{active.version} · updated {active.updatedAt} · {drafts[active.slug]?.length ?? 0} chars
             </p>
             {message ? (
-              <p className={`text-[11px] ${message.ok ? "text-good" : "text-bad"}`}>{message.text}</p>
+              <p className={`text-[12px] ${message.ok ? "text-good" : "text-bad"}`}>{message.text}</p>
             ) : null}
           </div>
         </>

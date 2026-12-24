@@ -13,7 +13,6 @@ export default async function RunDetailPage({ params }: { params: Promise<{ id: 
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={`Run · Module ${run.module}`}
         title={run.summary ?? "Workflow execution"}
         description={`Triggered by ${run.trigger}${run.eventId ? ` for provider event ${run.eventId}` : ""}. Started ${formatFullDateTime(run.startedAt)}.`}
         actions={
@@ -58,19 +57,19 @@ export default async function RunDetailPage({ params }: { params: Promise<{ id: 
                   <tbody>
                     {artifacts.map((artifact) => (
                       <tr key={artifact.id}>
-                        <td className="mono text-[10px] uppercase text-[#9aa0a8]">{artifact.kind.replace(/_/g, " ")}</td>
-                        <td className="mono text-[10px] text-[#9aa0a8]">{artifact.target}</td>
-                        <td className="text-[11.5px] text-ivory">{artifact.title}</td>
-                        <td className="mono max-w-[180px] truncate text-[10px] text-[#71777f]">{artifact.reference}</td>
+                        <td className="mono text-[12px] text-[#9aa0a8]">{artifact.kind.replace(/_/g, " ")}</td>
+                        <td className="mono text-[12px] text-[#9aa0a8]">{artifact.target}</td>
+                        <td className="text-[12px] text-ivory">{artifact.title}</td>
+                        <td className="mono max-w-[180px] truncate text-[12px] text-[#71777f]">{artifact.reference}</td>
                         <td>
                           <StatusPill status={artifact.mode} />
                         </td>
                         <td>
                           <Link
                             href={`/outbox?artifact=${artifact.id}`}
-                            className="text-[10px] uppercase tracking-[0.13em] text-gold hover:text-ivory"
+                            className="text-[12px] text-gold hover:text-ivory"
                           >
-                            Open →
+                            Open
                           </Link>
                         </td>
                       </tr>
@@ -96,8 +95,8 @@ export default async function RunDetailPage({ params }: { params: Promise<{ id: 
 
           {run.error ? (
             <Panel title="Degradation / error" eyebrow="Operator attention">
-              <p className="text-[11.5px] leading-relaxed text-bad">{run.error}</p>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+              <p className="text-[12px] leading-relaxed text-bad">{run.error}</p>
+              <p className="mt-2 text-[12px] leading-relaxed text-muted">
                 A degraded run still delivered an artifact using the deterministic composer. Review the draft before
                 dispatching.
               </p>

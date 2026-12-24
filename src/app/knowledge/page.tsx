@@ -35,8 +35,7 @@ export default async function KnowledgePage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Claude Projects · contextual knowledge"
-        title="The house rules the model is not permitted to improvise."
+        title="Knowledge base"
         description="The three required XML artifacts — fleet manifest, LAS airport procedures and corporate pricing rules — are versioned in Postgres and injected into every Claude call as project knowledge. Editing an artifact changes the next draft, not the historical record."
       />
 
@@ -65,9 +64,9 @@ export default async function KnowledgePage() {
 
         <div className="space-y-4">
           <Panel title="Project shell" eyebrow="System instructions">
-            <pre className="code-block scroll-thin text-[9.5px] leading-relaxed">{PROJECT_SCHEMA}</pre>
-            <p className="mt-3 text-[11px] leading-relaxed text-muted">
-              The runtime equivalent is assembled by <span className="mono text-[10.5px] text-gold">buildSystemPrompt()</span>.
+            <pre className="code-block scroll-thin text-[12px] leading-relaxed">{PROJECT_SCHEMA}</pre>
+            <p className="mt-3 text-[12px] leading-relaxed text-muted">
+              The runtime equivalent is assembled by <span className="mono text-[12px] text-gold">buildSystemPrompt()</span>.
               The same artifacts can be pasted into a Claude Project as Knowledge files for analyst use.
             </p>
           </Panel>
@@ -97,14 +96,14 @@ export default async function KnowledgePage() {
                       <tr key={rule.id}>
                         <td>
                           <p className="text-ivory">{rule.displayName}</p>
-                          <p className="mono text-[9px] text-[#71777f]">
+                          <p className="mono text-[12px] text-[#71777f]">
                             {rule.passengerCapacity} pax · {rule.baggageCapacity} bags
                           </p>
                         </td>
-                        <td className="mono text-[11px] text-ivory">{formatUsd(rule.flatAirportRate)}</td>
-                        <td className="mono text-[11px] text-[#c3c8cf]">{formatUsd(rule.hourlyMinimum)}</td>
-                        <td className="mono text-[11px] text-[#c3c8cf]">{formatUsd(rule.perMileRate)}</td>
-                        <td className="mono text-[11px] text-[#c3c8cf]">{Number(rule.gratuityPct).toFixed(0)}%</td>
+                        <td className="mono text-[12px] text-ivory">{formatUsd(rule.flatAirportRate)}</td>
+                        <td className="mono text-[12px] text-[#c3c8cf]">{formatUsd(rule.hourlyMinimum)}</td>
+                        <td className="mono text-[12px] text-[#c3c8cf]">{formatUsd(rule.perMileRate)}</td>
+                        <td className="mono text-[12px] text-[#c3c8cf]">{Number(rule.gratuityPct).toFixed(0)}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -121,7 +120,7 @@ export default async function KnowledgePage() {
         action={<CopyButton value={systemPrompt} label="Copy prompt" />}
         bodyClassName="p-3"
       >
-        <pre className="code-block scroll-thin max-h-[460px] text-[9.5px] leading-relaxed">{systemPrompt}</pre>
+        <pre className="code-block scroll-thin max-h-[460px] text-[12px] leading-relaxed">{systemPrompt}</pre>
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge tone="slate">Role: Elite Virtual Concierge</Badge>
           <Badge tone="slate">Voice: hyper-formal · zero fluff</Badge>

@@ -335,5 +335,7 @@ export function formatQuoteLines(breakdown: QuoteBreakdown): string[] {
 export const formatUsd = (value: number | string | null | undefined): string => {
   if (value === null || value === undefined || value === "") return "—";
   const numeric = typeof value === "string" ? Number.parseFloat(value) : value;
-  return Number.isFinite(numeric) ? usd(numeric) : "—";
+  return Number.isFinite(numeric)
+    ? numeric.toLocaleString("en-US", { style: "currency", currency: "USD" })
+    : "—";
 };
