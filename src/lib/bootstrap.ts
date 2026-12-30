@@ -1,10 +1,10 @@
 /**
  * Idempotent runtime bootstrap.
  *
- * Seeds the deterministic pricing rules, Claude Project knowledge artifacts and a
- * small 24-hour operational snapshot (shifts, receivables, communications) so the
- * console and Module C have realistic data on first boot. Safe to call on every
- * request: the work happens once per process and every insert is conflict-guarded.
+ * Pricing rules and knowledge artifacts are configuration and are always seeded.
+ * Sample shifts, receivables and communications are seeded only for demos: the
+ * AR sweep would act on sample invoices in a real database.
+ * The work happens once per process and every insert is conflict-guarded.
  */
 import { count } from "drizzle-orm";
 import { db } from "@/db";
@@ -15,12 +15,13 @@ import {
   pricingRules,
   shifts,
 } from "@/db/schema";
+import { SEED_CONFIG } from "@/lib/config";
 import { COMMUNICATION_SEED, KNOWLEDGE_SEED, PRICING_SEED } from "@/lib/seed-data";
 
-type SeedGlobal = typeof globalThis & { __pssSeeded?: Promise<void> };
+type SeedGlobal = typeof globalThis & { __liverylineSeeded?: Promise<void> };
 const globalForSeed = globalThis as SeedGlobal;
 
-async function seed(): Promise<void> {
+async function seedConfiguration(): Promise<void> {
   await db.insert(pricingRules).values(PRICING_SEED).onConflictDoNothing({
     target: pricingRules.vehicleClass,
   });
@@ -38,6 +39,9 @@ async function seed(): Promise<void> {
     )
     .onConflictDoNothing({ target: knowledgeDocuments.slug });
 
+}
+
+async function seedSampleOperations(): Promise<void> {
   const [commsCount] = await db.select({ value: count() }).from(communicationLogs);
   if ((commsCount?.value ?? 0) === 0) {
     await db.insert(communicationLogs).values(
@@ -62,7 +66,7 @@ async function seed(): Promise<void> {
         driverName: "A. Delgado",
         tripsCompleted: 8,
         totalRevenue: "1640.00",
-        incidentFlags: ["Late arrival — I-15 closure, guest notified"],
+        incidentFlags: ["Late arrival: I-15 closure, guest notified"],
         completedAt: new Date(now - 9 * 60 * 60 * 1000),
       },
       {
@@ -80,7 +84,7 @@ async function seed(): Promise<void> {
         driverName: "T. Okonkwo",
         tripsCompleted: 6,
         totalRevenue: "1310.00",
-        incidentFlags: ["Waiting time exceeded 60 minutes — billed per policy"],
+        incidentFlags: ["Waiting time exceeded 60 minutes, billed per policy"],
         completedAt: new Date(now - 21 * 60 * 60 * 1000),
       },
     ])
@@ -123,12 +127,17 @@ async function seed(): Promise<void> {
     .onConflictDoNothing({ target: invoices.externalId });
 }
 
+async function seed(): Promise<void> {
+  await seedConfiguration();
+  if (SEED_CONFIG.demoData) await seedSampleOperations();
+}
+
 export function ensureSeeded(): Promise<void> {
-  if (!globalForSeed.__pssSeeded) {
-    globalForSeed.__pssSeeded = seed().catch((error) => {
-      globalForSeed.__pssSeeded = undefined;
+  if (!globalForSeed.__liverylineSeeded) {
+    globalForSeed.__liverylineSeeded = seed().catch((error) => {
+      globalForSeed.__liverylineSeeded = undefined;
       throw error;
     });
   }
-  return globalForSeed.__pssSeeded;
+  return globalForSeed.__liverylineSeeded;
 }

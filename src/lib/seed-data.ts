@@ -43,7 +43,7 @@ export const LAS_AIRPORT_XML = `<las_airport_procedures version="2026.1" airport
   <meet_and_greet>
     <trigger>Corporate accounts, VIP SUV and Executive Sprinter reservations, unaccompanied minors, international arrivals, and any passenger with 3+ checked bags.</trigger>
     <procedure>Chauffeur meets the passenger at baggage claim holding a Personal Sedan Services tablet sign with the passenger surname only. No company branding is shouted aloud.</procedure>
-    <timing>Chauffeur enters the terminal 10 minutes after wheels-down. Flight is tracked live; arrival time is recalculated automatically.</timing>
+    <timing>Chauffeur enters the terminal 10 minutes after wheels-down. Dispatch checks the flight's arrival time and adjusts the pickup.</timing>
     <waiting_time>60 complimentary minutes from wheels-down. Thereafter billed at the prevailing hourly rate in 15-minute increments.</waiting_time>
   </meet_and_greet>
   <curbside_pickup>
@@ -63,18 +63,18 @@ export const LAS_AIRPORT_XML = `<las_airport_procedures version="2026.1" airport
 </las_airport_procedures>`;
 
 export const CORPORATE_PRICING_XML = `<corporate_pricing_rules version="2026.1" effective="2026-01-01" currency="USD">
-  <billing_models>
-    <model name="airport_flat" applies="LAS airport transfers" rule="Flat rate per vehicle class, inclusive of airport fee and fuel surcharge. Gratuity is itemized at 20%." />
-    <model name="hourly_disposal" applies="As-directed hourly service" rule="Minimum 3 hours per vehicle class. Billed in 30-minute increments thereafter. Overtime is agreed in writing before the chauffeur is released." />
-    <model name="mileage" applies="Point-to-point non-airport, outside Clark County" rule="Per-mile rate plus the prevailing hourly minimum when road time exceeds the minimum. Mileage starts at the pickup address and ends at the final dropoff." />
-    <model name="convention_flat" applies="Las Vegas Convention Center, Wynn, Venetian Expo, Caesars Forum, Mandalay Bay" rule="Convention flat rates apply only during published event windows. Outside a window, mileage billing applies." />
+  <billing_models note="One applies per trip, in this order. Fuel surcharge is added to each, then gratuity at 20% of the subtotal. The airport fee is added to any trip that starts or ends at LAS.">
+    <model name="hourly_disposal" applies="As-directed hourly service" rule="Booked hours at the class hourly rate, never less than the class minimum of 3 hours. The minimum is used when no hours are given. Overtime is agreed in writing before the chauffeur is released." />
+    <model name="airport_flat" applies="LAS airport transfers" rule="Flat rate per vehicle class. Airport fee and fuel surcharge are added on top." />
+    <model name="convention_flat" applies="Non-airport trips to or from the Las Vegas Convention Center or an Expo venue" rule="125% of the class airport flat rate. Event windows are not checked; dispatch confirms them." />
+    <model name="mileage" applies="All other transfers" rule="Lane distance at the class per-mile rate, with a 10-mile minimum." />
   </billing_models>
   <constraints>
     <constraint>Quoted totals must be presented as: base rate, airport fee (if applicable), fuel surcharge, gratuity and total. Never quote a rounded estimate.</constraint>
-    <constraint>No AI-generated document may alter a Limo Anywhere quoted fare. If the calculated guardrail total differs from the dispatch fare by more than 5%, the draft must say the fare is pending dispatch review.</constraint>
-    <constraint>Corporate accounts on 30-day net terms receive the contracted rate. Retail clients prepay. Do not extend credit.</constraint>
+    <constraint>Letters state the calculated fare. When the Limo Anywhere fare differs from it by more than 5%, the letter must say the fare is pending dispatch review.</constraint>
+    <constraint>Corporate accounts are on 30-day net terms. Retail clients prepay. Do not extend credit. Contracted account rates are not applied automatically; dispatch adjusts them.</constraint>
     <constraint>Discounts, hold fees and no-show fees are outside AI scope and require a human account executive.</constraint>
-    <constraint>Mileage uncertainty: when the route cannot be resolved, quote the hourly minimum and state that exact mileage will be confirmed by dispatch.</constraint>
+    <constraint>Unrecognized route: the calculated fare assumes a standard distance and is marked for dispatch review.</constraint>
   </constraints>
   <resolved_lanes>
     <lane from="LAS" to="Las Vegas Strip" miles="3.5" minutes="15" mode="airport_flat" />
@@ -104,7 +104,7 @@ export const BRAND_VOICE_XML = `<brand_identity version="2026.1">
     <prohibition>Do not invent pricing, availability, drivers, flight times or amenities.</prohibition>
     <prohibition>Do not disclose other passengers, other corporate accounts, or internal escalation notes.</prohibition>
   </prohibitions>
-  <signature>Personal Sedan Services · Reservations · Las Vegas, Nevada · (702) 555-0140</signature>
+  <signature>Personal Sedan Services, Reservations, Las Vegas, Nevada, (702) 555-0140</signature>
 </brand_identity>`;
 
 export type SeedKnowledgeDoc = {
@@ -206,7 +206,7 @@ export const PRICING_SEED: SeedPricingRule[] = [
     gratuityPct: "20.00",
     passengerCapacity: 12,
     baggageCapacity: 12,
-    notes: "Convention and delegation work. Flat convention rates require a published event window.",
+    notes: "Convention and delegation work. Dispatch confirms the event window for convention rates.",
   },
 ];
 

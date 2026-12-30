@@ -52,6 +52,13 @@ const RETRYABLE_STATUS = new Set([408, 409, 429, 500, 502, 503, 504, 529]);
 
 type ErrorDetails = { status: number | null; retryAfterMs: number | null; message: string };
 
+/** Seconds or an HTTP date. */
+const parseRetryAfter = (raw: string | null): number | null => {
+  if (!raw) return null;
+  const ms = /^\d+(\.\d+)?$/.test(raw.trim()) ? Number(raw) * 1000 : Date.parse(raw) - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+};
+
 const inspectError = (error: unknown): ErrorDetails => {
   if (typeof error === "object" && error !== null) {
     const candidate = error as {
@@ -60,16 +67,10 @@ const inspectError = (error: unknown): ErrorDetails => {
       headers?: unknown;
     };
     const status = typeof candidate.status === "number" ? candidate.status : null;
-    let retryAfterMs: number | null = null;
-    if (candidate.headers && typeof candidate.headers === "object") {
-      const headers = candidate.headers as Record<string, unknown>;
-      const raw = headers["retry-after"] ?? headers["Retry-After"];
-      const seconds = Number(typeof raw === "string" ? raw : NaN);
-      if (Number.isFinite(seconds) && seconds > 0) retryAfterMs = seconds * 1000;
-    }
     return {
       status,
-      retryAfterMs,
+      // The SDK supplies a fetch Headers instance, which cannot be indexed.
+      retryAfterMs: candidate.headers instanceof Headers ? parseRetryAfter(candidate.headers.get("retry-after")) : null,
       message: typeof candidate.message === "string" ? candidate.message : "Unknown Anthropic API error",
     };
   }
@@ -79,9 +80,7 @@ const inspectError = (error: unknown): ErrorDetails => {
 /** Exponential backoff with full jitter, capped. */
 const backoffDelay = (attempt: number, retryAfterMs: number | null): number => {
   if (retryAfterMs !== null) return Math.min(retryAfterMs, ANTHROPIC_CONFIG.maxBackoffMs);
-  const exponential = ANTHROPIC_CONFIG.baseBackoffMs * 2 ** attempt;
-  const jittered = exponential / 2 + Math.random() * (exponential / 2);
-  return Math.min(jittered, ANTHROPIC_CONFIG.maxBackoffMs);
+  return Math.random() * Math.min(ANTHROPIC_CONFIG.baseBackoffMs * 2 ** attempt, ANTHROPIC_CONFIG.maxBackoffMs);
 };
 
 type RawCompletion = {
@@ -126,20 +125,18 @@ async function completeWithRetry(
   temperature: number,
 ): Promise<{ completion: RawCompletion | null; retries: number; latencyMs: number; error: string | null }> {
   const startedAt = Date.now();
-  let lastError: string | null = null;
-
-  for (let attempt = 0; attempt <= ANTHROPIC_CONFIG.maxRetries; attempt += 1) {
+  for (let attempt = 0; ; attempt += 1) {
     try {
       const completion = await callClaude(system, prompt, maxTokens, temperature);
       return { completion, retries: attempt, latencyMs: Date.now() - startedAt, error: null };
     } catch (error) {
       const details = inspectError(error);
-      lastError = details.status ? `${details.status}: ${details.message}` : details.message;
+      const reason = details.status ? `${details.status}: ${details.message}` : details.message;
       const retryable = details.status === null || RETRYABLE_STATUS.has(details.status);
-      const isLastAttempt = attempt === ANTHROPIC_CONFIG.maxRetries;
+      const isLastAttempt = attempt >= ANTHROPIC_CONFIG.maxRetries;
       if (!retryable || isLastAttempt) {
         console.error("[claude] completion failed", { attempt, status: details.status, message: details.message });
-        break;
+        return { completion: null, retries: attempt, latencyMs: Date.now() - startedAt, error: reason };
       }
       const delay = backoffDelay(attempt, details.retryAfterMs);
       console.warn("[claude] retrying after transient failure", {
@@ -150,19 +147,24 @@ async function completeWithRetry(
       await sleep(delay);
     }
   }
-
-  return { completion: null, retries: ANTHROPIC_CONFIG.maxRetries, latencyMs: Date.now() - startedAt, error: lastError };
 }
 
 /** Extract a JSON object from a model response, tolerating fences and prose. */
 export function extractJson(text: string): unknown {
-  const trimmed = text.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : trimmed;
-  const start = candidate.indexOf("{");
-  const end = candidate.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) throw new Error("No JSON object found in model response");
-  return JSON.parse(candidate.slice(start, end + 1));
+  const parseObject = (source: string): unknown => {
+    const start = source.indexOf("{");
+    const end = source.lastIndexOf("}");
+    if (start === -1 || end <= start) throw new Error("No JSON object found in model response");
+    return JSON.parse(source.slice(start, end + 1));
+  };
+  // Whole text first: backticks inside a string value are not a fence.
+  try {
+    return parseObject(text);
+  } catch (error) {
+    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (!fenced) throw error;
+    return parseObject(fenced[1]);
+  }
 }
 
 /**
@@ -192,7 +194,7 @@ export async function runClaudeJson<T>(options: {
         inputTokens: 0,
         outputTokens: 0,
         retries: 0,
-        error: "ANTHROPIC_API_KEY not configured — deterministic composer used.",
+        error: "ANTHROPIC_API_KEY not configured; deterministic composer used.",
       },
     };
   }
@@ -200,7 +202,8 @@ export async function runClaudeJson<T>(options: {
   const result = await completeWithRetry(
     system,
     prompt,
-    options.maxTokens ?? ANTHROPIC_CONFIG.maxTokens,
+    // CLAUDE_MAX_TOKENS is the operator's ceiling on what any workflow asks for.
+    Math.min(options.maxTokens ?? ANTHROPIC_CONFIG.maxTokens, ANTHROPIC_CONFIG.maxTokens),
     options.temperature ?? 0.3,
   );
 

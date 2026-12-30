@@ -1,26 +1,28 @@
 /**
  * Limo Anywhere webhook ingestion pipeline.
  *
- *   1. HMAC-SHA256 signature verification (native) / trusted Zapier envelope
+ *   1. HMAC-SHA256 signature verification of every HTTP delivery, Zapier included
  *   2. Idempotent persistence keyed on (source, event_id)
  *   3. Strict canonical validation
  *   4. Deterministic pricing guardrail
  *   5. Module routing (A / B / shift ingestion)
  *
- * Any provider re-delivery of the same event id returns HTTP 200 with the
- * original event row so Limo Anywhere does not thrash retries.
+ * A redelivery of a processed event returns HTTP 200 so the provider stops
+ * retrying. A redelivery of a failed or abandoned event is processed again.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { reservations, shifts, webhookEvents } from "@/db/schema";
+import { artifacts, reservations, shifts, webhookEvents } from "@/db/schema";
 import { LA_CONFIG, WORKFLOW_CONFIG } from "@/lib/config";
 import {
   EventValidationError,
   UnsupportedEventError,
   normalizeEvent,
   unwrapEnvelope,
+  type NormalizedEvent,
   type NormalizedQuoteEvent,
+  type WebhookEnvelope,
 } from "@/lib/events";
 import { calculateQuote, getPricingRules } from "@/lib/pricing";
 import { runModuleA } from "@/lib/workflows/module-a";
@@ -33,7 +35,7 @@ export type IngestResult = {
   body: Record<string, unknown>;
 };
 
-const SIGNATURE_HEADERS = [
+export const SIGNATURE_HEADERS = [
   "x-limo-anywhere-signature",
   "x-webhook-signature",
   "x-signature",
@@ -60,16 +62,23 @@ export function verifySignature(rawBody: string, headers: Headers): SignatureSta
 const toJsonRecord = (value: unknown): Record<string, unknown> =>
   JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 
-const isUniqueViolation = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  "code" in error &&
-  (error as { code?: unknown }).code === "23505";
+const SOURCE = "limo-anywhere";
+
+/** How long a `received` event is assumed to still have a worker on it. */
+const STALE_AFTER_MS = 5 * 60 * 1000;
 
 const persistQuote = async (
   normalized: NormalizedQuoteEvent,
   providerEventId: string,
 ): Promise<string> => {
+  // A retry must not repeat whatever the failed attempt already completed.
+  const [draft] = await db
+    .select({ id: artifacts.id })
+    .from(artifacts)
+    .where(and(eq(artifacts.kind, "gmail_draft"), sql`${artifacts.metadata}->>'providerEventId' = ${providerEventId}`))
+    .limit(1);
+  if (draft) return `Quote draft for ${normalized.passengerName} already exists.`;
+
   const rules = await getPricingRules();
   const breakdown = calculateQuote(
     {
@@ -78,35 +87,41 @@ const persistQuote = async (
       vehicleTypeRequested: normalized.vehicleTypeRequested,
       tripType: normalized.tripType,
       quotedFare: normalized.quotedFare,
-      pickupDatetime: new Date(normalized.pickupDatetime),
       passengers: normalized.passengers,
     },
     rules,
   );
 
-  const [row] = await db
-    .insert(reservations)
-    .values({
-      externalId: normalized.externalId,
-      eventId: providerEventId,
-      passengerName: normalized.passengerName,
-      passengerEmail: normalized.passengerEmail,
-      passengerPhone: normalized.passengerPhone,
-      pickupDatetime: new Date(normalized.pickupDatetime),
-      pickupLocation: normalized.pickupLocation.raw,
-      dropoffLocation: normalized.dropoffLocation.raw,
-      vehicleTypeRequested: normalized.vehicleTypeRequested,
-      corporateAccountId: normalized.corporateAccountId,
-      corporateName: normalized.corporateName,
-      quotedFare: (normalized.quotedFare ?? breakdown.total).toFixed(2),
-      calculatedFare: breakdown.total.toFixed(2),
-      quoteBreakdown: toJsonRecord(breakdown),
-      passengers: normalized.passengers,
-      flightNumber: normalized.flightNumber,
-      tripType: normalized.tripType,
-      status: "quoted",
-    })
-    .returning();
+  const [existing] = await db
+    .select({ id: reservations.id })
+    .from(reservations)
+    .where(eq(reservations.eventId, providerEventId))
+    .limit(1);
+  const [row] = existing
+    ? [existing]
+    : await db
+        .insert(reservations)
+        .values({
+          externalId: normalized.externalId,
+          eventId: providerEventId,
+          passengerName: normalized.passengerName,
+          passengerEmail: normalized.passengerEmail,
+          passengerPhone: normalized.passengerPhone,
+          pickupDatetime: new Date(normalized.pickupDatetime),
+          pickupLocation: normalized.pickupLocation.raw,
+          dropoffLocation: normalized.dropoffLocation.raw,
+          vehicleTypeRequested: normalized.vehicleTypeRequested,
+          corporateAccountId: normalized.corporateAccountId,
+          corporateName: normalized.corporateName,
+          quotedFare: (normalized.quotedFare ?? breakdown.total).toFixed(2),
+          calculatedFare: breakdown.total.toFixed(2),
+          quoteBreakdown: toJsonRecord(breakdown),
+          passengers: normalized.passengers,
+          flightNumber: normalized.flightNumber,
+          tripType: normalized.tripType,
+          status: "quoted",
+        })
+        .returning();
 
   const moduleA = await runModuleA({
     providerEventId,
@@ -116,6 +131,95 @@ const persistQuote = async (
   });
 
   return moduleA.summary;
+};
+
+/** Runs the workflow for a validated event and reports where it went. */
+const route = async (
+  normalized: NormalizedEvent,
+  providerEventId: string,
+): Promise<{ routed: string; summary: string }> => {
+  if (normalized.kind === "quote") {
+    return { routed: "module-a", summary: await persistQuote(normalized, providerEventId) };
+  }
+
+  if (normalized.kind === "invoice") {
+    const invoice = await upsertInvoice(normalized);
+    // A paid invoice also goes to Module B, so that a skipped run records why nothing was drafted.
+    if (invoice.status === "resolved" || invoice.daysPastDue > WORKFLOW_CONFIG.arEscalationDays) {
+      const result = await runModuleB({ providerEventId, invoice, trigger: "webhook" });
+      return { routed: result.status === "skipped" ? "ar-monitor" : "module-b", summary: result.summary };
+    }
+    return {
+      routed: "ar-monitor",
+      summary: `${invoice.corporateName}: invoice ${invoice.invoiceNumber} tracked at ${invoice.daysPastDue} days past due.`,
+    };
+  }
+
+  // Shift.Completed is only stored here; Module C reads it in its daily batch.
+  await db
+    .insert(shifts)
+    .values({
+      externalId: normalized.externalId,
+      driverId: normalized.driverId,
+      driverName: normalized.driverName,
+      tripsCompleted: normalized.tripsCompleted,
+      totalRevenue: normalized.totalRevenue.toFixed(2),
+      incidentFlags: normalized.incidentFlags,
+      completedAt: new Date(normalized.completedAt),
+    })
+    .onConflictDoNothing({ target: shifts.externalId });
+  return {
+    routed: "shift-ingest",
+    summary: `Shift for driver ${normalized.driverId} ingested (${normalized.tripsCompleted} trips). It will feed the next daily audit.`,
+  };
+};
+
+/**
+ * Inserts the event, or takes over an earlier delivery that did not finish.
+ * Each branch is a single statement, so concurrent redeliveries have one winner.
+ * While a row is `received`, `processedAt` holds the time it was last claimed.
+ */
+const claimEvent = async (
+  envelope: WebhookEnvelope,
+  signatureStatus: SignatureStatus,
+  body: Record<string, unknown>,
+): Promise<string | null> => {
+  const values = {
+    eventType: envelope.eventType,
+    transport: envelope.transport,
+    signatureStatus,
+    status: "received",
+    routing: "pending",
+    payload: body,
+  };
+
+  const [inserted] = await db
+    .insert(webhookEvents)
+    .values({ ...values, eventId: envelope.eventId, source: SOURCE, attempts: 1 })
+    .onConflictDoNothing({ target: [webhookEvents.source, webhookEvents.eventId] })
+    .returning({ id: webhookEvents.id });
+  if (inserted) return inserted.id;
+
+  const staleBefore = new Date(Date.now() - STALE_AFTER_MS);
+  const [reclaimed] = await db
+    .update(webhookEvents)
+    .set({ ...values, error: null, processedAt: new Date(), attempts: sql`${webhookEvents.attempts} + 1` })
+    .where(
+      and(
+        eq(webhookEvents.source, SOURCE),
+        eq(webhookEvents.eventId, envelope.eventId),
+        or(
+          // "invalid" marks a payload that would fail the same way every time.
+          and(eq(webhookEvents.status, "failed"), ne(webhookEvents.routing, "invalid")),
+          and(
+            eq(webhookEvents.status, "received"),
+            lt(sql`coalesce(${webhookEvents.processedAt}, ${webhookEvents.receivedAt})`, sql`${staleBefore.toISOString()}::timestamptz`),
+          ),
+        ),
+      ),
+    )
+    .returning({ id: webhookEvents.id });
+  return reclaimed?.id ?? null;
 };
 
 export async function ingestWebhook(input: {
@@ -147,7 +251,7 @@ export async function ingestWebhook(input: {
     };
   }
 
-  let envelope: ReturnType<typeof unwrapEnvelope>;
+  let envelope: WebhookEnvelope;
   try {
     envelope = unwrapEnvelope(parsedBody);
   } catch (error) {
@@ -166,190 +270,59 @@ export async function ingestWebhook(input: {
     throw error;
   }
 
-  let eventRow: typeof webhookEvents.$inferSelect;
-  try {
-    const [inserted] = await db
-      .insert(webhookEvents)
-      .values({
-        eventId: envelope.eventId,
-        eventType: envelope.eventType,
-        transport: envelope.transport,
-        signatureStatus,
-        status: "received",
-        payload: toJsonRecord(parsedBody),
-        routing: "pending",
-      })
-      .onConflictDoNothing({ target: [webhookEvents.source, webhookEvents.eventId] })
-      .returning();
+  const { eventId, eventType, transport } = envelope;
+  const eventRowId = await claimEvent(envelope, signatureStatus, toJsonRecord(parsedBody));
 
-    if (!inserted) {
-      const [existing] = await db
-        .select()
-        .from(webhookEvents)
-        .where(
-          and(
-            eq(webhookEvents.source, "limo-anywhere"),
-            eq(webhookEvents.eventId, envelope.eventId),
-          ),
-        )
-        .limit(1);
-      return {
-        httpStatus: 200,
-        body: {
-          ok: true,
-          duplicate: true,
-          eventId: envelope.eventId,
-          eventRowId: existing?.id ?? null,
-          status: existing?.status ?? "duplicate",
-          message: "Event already ingested. Idempotent replay suppressed.",
-        },
-      };
-    }
-    eventRow = inserted;
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      return {
-        httpStatus: 200,
-        body: { ok: true, duplicate: true, eventId: envelope.eventId },
-      };
-    }
-    throw error;
-  }
-
-  try {
-    const normalized = normalizeEvent(envelope.eventType, envelope.payload);
-
-    if (normalized.kind === "quote") {
-      const summary = await persistQuote(normalized, envelope.eventId);
-      await db
-        .update(webhookEvents)
-        .set({
-          status: "processed",
-          routing: "module-a",
-          normalized: toJsonRecord(normalized),
-          processedAt: new Date(),
-          attempts: 1,
-        })
-        .where(eq(webhookEvents.id, eventRow.id));
-
-      return {
-        httpStatus: 202,
-        body: {
-          ok: true,
-          eventId: envelope.eventId,
-          eventRowId: eventRow.id,
-          eventType: envelope.eventType,
-          transport: envelope.transport,
-          signature: signatureStatus,
-          routed: "module-a",
-          summary,
-        },
-      };
-    }
-
-    if (normalized.kind === "invoice") {
-      const invoice = await upsertInvoice(normalized);
-      let routed = "ar-monitor";
-      let summary = `${invoice.corporateName} · invoice ${invoice.invoiceNumber} tracked at ${invoice.daysPastDue} days past due.`;
-
-      if (invoice.daysPastDue > WORKFLOW_CONFIG.arEscalationDays) {
-        const result = await runModuleB({
-          providerEventId: envelope.eventId,
-          invoice,
-          relationshipYears: Math.max(1, new Date().getFullYear() - 2000),
-          trigger: "webhook",
-        });
-        routed = "module-b";
-        summary = result.summary;
-      }
-
-      await db
-        .update(webhookEvents)
-        .set({
-          status: "processed",
-          routing: routed,
-          normalized: toJsonRecord(normalized),
-          processedAt: new Date(),
-          attempts: 1,
-        })
-        .where(eq(webhookEvents.id, eventRow.id));
-
-      return {
-        httpStatus: 202,
-        body: {
-          ok: true,
-          eventId: envelope.eventId,
-          eventRowId: eventRow.id,
-          eventType: envelope.eventType,
-          signature: signatureStatus,
-          routed,
-          summary,
-        },
-      };
-    }
-
-    // Shift.Completed — ingested for the Module C batch; idempotent by shift id.
-    await db
-      .insert(shifts)
-      .values({
-        externalId: normalized.externalId,
-        driverId: normalized.driverId,
-        driverName: normalized.driverName,
-        tripsCompleted: normalized.tripsCompleted,
-        totalRevenue: normalized.totalRevenue.toFixed(2),
-        incidentFlags: normalized.incidentFlags,
-        completedAt: new Date(normalized.completedAt),
-      })
-      .onConflictDoNothing({ target: shifts.externalId });
-
-    await db
-      .update(webhookEvents)
-      .set({
-        status: "processed",
-        routing: "shift-ingest",
-        normalized: toJsonRecord(normalized),
-        processedAt: new Date(),
-        attempts: 1,
-      })
-      .where(eq(webhookEvents.id, eventRow.id));
-
+  if (!eventRowId) {
+    const [existing] = await db
+      .select({ id: webhookEvents.id, status: webhookEvents.status })
+      .from(webhookEvents)
+      .where(and(eq(webhookEvents.source, SOURCE), eq(webhookEvents.eventId, eventId)))
+      .limit(1);
     return {
-      httpStatus: 202,
+      httpStatus: 200,
       body: {
         ok: true,
-        eventId: envelope.eventId,
-        eventRowId: eventRow.id,
-        eventType: envelope.eventType,
-        signature: signatureStatus,
-        routed: "shift-ingest",
-        summary: `Shift for driver ${normalized.driverId} ingested (${normalized.tripsCompleted} trips). It will feed the next daily audit.`,
+        duplicate: true,
+        eventId,
+        eventRowId: existing?.id ?? null,
+        status: existing?.status ?? "duplicate",
+        message: "Event already ingested. Idempotent replay suppressed.",
       },
     };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const issues = error instanceof EventValidationError ? error.issues : null;
-    await db
+  }
+
+  const finish = (patch: Partial<typeof webhookEvents.$inferInsert>) =>
+    db
       .update(webhookEvents)
-      .set({
-        status: "failed",
-        error: message.slice(0, 1200),
-        routing: "none",
-        processedAt: new Date(),
-        attempts: 1,
-      })
-      .where(eq(webhookEvents.id, eventRow.id));
+      .set({ ...patch, processedAt: new Date() })
+      .where(eq(webhookEvents.id, eventRowId));
+  const identity = { eventId, eventRowId, eventType };
+
+  try {
+    const normalized = normalizeEvent(eventType, envelope.payload);
+    const { routed, summary } = await route(normalized, eventId);
+    await finish({ status: "processed", routing: routed, normalized: toJsonRecord(normalized) });
+    return {
+      httpStatus: 202,
+      body: { ok: true, ...identity, transport, signature: signatureStatus, routed, summary },
+    };
+  } catch (error) {
+    const invalid = error instanceof EventValidationError;
+    const message = error instanceof Error ? error.message : String(error);
+    if (!invalid) console.error("[pipeline] event processing failed", { eventId, eventType }, error);
+    await finish({ status: "failed", error: message.slice(0, 1200), routing: invalid ? "invalid" : "none" });
 
     return {
-      httpStatus: error instanceof EventValidationError ? 422 : 500,
-      body: {
-        ok: false,
-        eventId: envelope.eventId,
-        eventRowId: eventRow.id,
-        eventType: envelope.eventType,
-        error: error instanceof EventValidationError ? "validation_error" : "processing_error",
-        message,
-        ...(issues ? { issues } : {}),
-      },
+      httpStatus: invalid ? 422 : 500,
+      body: invalid
+        ? { ok: false, ...identity, error: "validation_error", message, issues: error.issues }
+        : {
+            ok: false,
+            ...identity,
+            error: "processing_error",
+            message: "Processing failed. The event is stored and a redelivery will retry it.",
+          },
     };
   }
 }

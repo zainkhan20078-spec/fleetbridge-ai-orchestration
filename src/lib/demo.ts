@@ -6,6 +6,8 @@
  * PascalCase native fields and Zapier envelopes.
  */
 
+import { WORKFLOW_CONFIG } from "@/lib/config";
+
 export type DemoScenarioKey =
   | "quote-sedan"
   | "quote-sprinter"
@@ -26,15 +28,20 @@ export type DemoScenario = {
 const uid = (): string =>
   `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+const QUARTER_HOUR = 15 * 60 * 1000;
+
 const isoOffset = (hoursFromNow: number): string =>
-  new Date(Date.now() + hoursFromNow * 60 * 60 * 1000).toISOString();
+  new Date(Math.round((Date.now() + hoursFromNow * 60 * 60 * 1000) / QUARTER_HOUR) * QUARTER_HOUR).toISOString();
+
+// Each scenario has its own range so that two demo invoices never share a number.
+const invoiceNumber = (range: number): string => `PSS-2026-${range + Math.floor(Math.random() * 1000)}`;
 
 export const DEMO_SCENARIOS: DemoScenario[] = [
   {
     key: "quote-sedan",
-    label: "Quote · Executive Sedan · LAS arrival",
+    label: "Quote: Executive Sedan, LAS arrival",
     description:
-      "Quote.Requested from Terminal 3 to the Wynn. Guardrail reconciliation matches the dispatch fare, so Module A drafts a clean confirmation.",
+      "Quote.Requested from Terminal 3 to the Wynn. The calculated fare matches the dispatch fare, so Booking confirmations drafts a clean confirmation.",
     eventType: "Quote.Requested",
     module: "A",
     build: () => ({
@@ -69,9 +76,9 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     key: "quote-sprinter",
-    label: "Reservation · Executive Sprinter · Convention",
+    label: "Reservation: Executive Sprinter, convention",
     description:
-      "Reservation.Created for a board delegation at the Convention Center. The guardrail applies the published convention flat rate.",
+      "Reservation.Created for a board delegation at the Convention Center. Pricing applies the published convention flat rate.",
     eventType: "Reservation.Created",
     module: "A",
     build: () => ({
@@ -95,21 +102,21 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     key: "invoice-escalation",
-    label: "Invoice · 47 days past due · escalate",
+    label: "Invoice: 52 days past due, escalate",
     description:
-      "Invoice.PastDue beyond the 30-day threshold. Module B drafts the AR reminder and posts the priority card to #ar-alerts.",
+      `Invoice.PastDue beyond the ${WORKFLOW_CONFIG.arEscalationDays}-day threshold. Invoice reminders drafts the letter and posts the priority card to #ar-alerts.`,
     eventType: "Invoice.PastDue",
     module: "B",
     build: () => ({
       event_type: "Invoice.PastDue",
       event_id: `evt_inv_${uid()}`,
       payload: {
-        billing_contact_email: "accounts.payable@redrockgaming.example",
-        corporate_name: "Red Rock Gaming Group",
-        invoice_number: `PSS-2026-${uid().slice(0, 4).toUpperCase()}`,
-        balance_due: 8420.5,
-        days_past_due: 47,
-        due_date: isoOffset(-47 * 24),
+        billing_contact_email: "accounts.payable@mesaverde.example",
+        corporate_name: "Mesa Verde Development Group",
+        invoice_number: invoiceNumber(5000),
+        balance_due: 6215.25,
+        days_past_due: 52,
+        due_date: isoOffset(-52 * 24),
         account_id: "CORP-3311",
         invoice_id: `INV-${uid()}`,
       },
@@ -117,7 +124,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     key: "invoice-monitor",
-    label: "Invoice · 12 days past due · monitor",
+    label: "Invoice: 18 days past due, monitor",
     description:
       "Invoice.PastDue inside the grace window. The policy gate records the receivable and suppresses escalation.",
     eventType: "Invoice.PastDue",
@@ -126,11 +133,11 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
       event_type: "Invoice.PastDue",
       event_id: `evt_inv_${uid()}`,
       payload: {
-        BillingContactEmail: "ap@summithospitality.example",
-        CorporateName: "Summit Hospitality Trust",
-        InvoiceNumber: `PSS-2026-${uid().slice(0, 4).toUpperCase()}`,
-        BalanceDue: "1290.00",
-        DaysPastDue: 12,
+        BillingContactEmail: "ap@silveradoevents.example",
+        CorporateName: "Silverado Event Partners",
+        InvoiceNumber: invoiceNumber(7000),
+        BalanceDue: "940.00",
+        DaysPastDue: 18,
         AccountID: "CORP-4402",
         InvoiceID: `INV-${uid()}`,
       },
@@ -138,9 +145,9 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     key: "shift-completed",
-    label: "Shift · completed with incident flags",
+    label: "Shift: completed with incident flags",
     description:
-      "Shift.Completed for the overnight rotation. Ingested immediately and rolled into the next Module C audit batch.",
+      "Shift.Completed for the overnight rotation. Ingested immediately and rolled into the next Daily audit.",
     eventType: "Shift.Completed",
     module: "ingest",
     build: () => ({
@@ -151,7 +158,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
         driver_name: "A. Delgado",
         trips_completed: 9,
         total_revenue: 1875.5,
-        incident_flags: ["Late arrival — I-15 closure", "Guest left folio in vehicle"],
+        incident_flags: ["Late arrival: I-15 closure", "Guest left folio in vehicle"],
         completed_at: isoOffset(-3),
         shift_id: `SHIFT-${uid()}`,
       },
@@ -159,7 +166,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     key: "zapier-quote",
-    label: "Quote · Zapier envelope · variance review",
+    label: "Quote: Zapier envelope, variance review",
     description:
       "Zapier-style `{ event, data, zap_meta }` wrapper. The dispatch fare deviates more than 5% so the draft is flagged for review.",
     eventType: "Quote.Requested",

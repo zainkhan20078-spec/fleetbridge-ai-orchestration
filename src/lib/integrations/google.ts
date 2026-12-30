@@ -13,7 +13,7 @@
 import { JWT } from "google-auth-library";
 import { gmail } from "@googleapis/gmail";
 import { sheets } from "@googleapis/sheets";
-import { GOOGLE_CONFIG } from "@/lib/config";
+import { GOOGLE_CONFIG, WORKFLOW_CONFIG } from "@/lib/config";
 
 export type DeliveryMode = "live" | "simulated";
 
@@ -54,8 +54,28 @@ const base64Url = (input: string): string =>
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 
-const encodeHeader = (value: string): string =>
-  /^[\x20-\x7E]*$/.test(value) ? value : `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
+// Customer-supplied text reaches headers; a line break would start a new one.
+const oneLine = (value: string): string => value.replace(/[\r\n]+/g, " ").trim();
+
+const isAscii = (value: string): boolean => /^[\x20-\x7E]*$/.test(value);
+
+/** RFC 2047: non-ASCII text goes in encoded words of at most 75 characters, split between characters. */
+const encodeHeader = (value: string): string => {
+  const text = oneLine(value);
+  if (isAscii(text)) return text;
+  const chunks = [""];
+  for (const char of text) {
+    if (Buffer.byteLength(chunks[chunks.length - 1] + char, "utf8") > 45) chunks.push("");
+    chunks[chunks.length - 1] += char;
+  }
+  return chunks.map((chunk) => `=?UTF-8?B?${Buffer.from(chunk, "utf8").toString("base64")}?=`).join("\r\n ");
+};
+
+const senderAddress = (): string => {
+  const name = oneLine(WORKFLOW_CONFIG.draftSenderName).replace(/["\\<>]/g, "");
+  const display = isAscii(name) ? `"${name}"` : encodeHeader(name);
+  return `${display} <${GOOGLE_CONFIG.impersonatedUser}>`;
+};
 
 /** RFC 5322 plain-text message used for the Gmail draft. */
 export function buildMimeMessage(input: {
@@ -66,15 +86,15 @@ export function buildMimeMessage(input: {
   cc?: string;
 }): string {
   const headers = [
-    `From: ${input.from ?? GOOGLE_CONFIG.impersonatedUser}`,
-    `To: ${input.to}`,
-    input.cc ? `Cc: ${input.cc}` : "",
+    `From: ${oneLine(input.from ?? senderAddress())}`,
+    `To: ${oneLine(input.to)}`,
+    input.cc ? `Cc: ${oneLine(input.cc)}` : "",
     `Subject: ${encodeHeader(input.subject)}`,
     "MIME-Version: 1.0",
     'Content-Type: text/plain; charset="UTF-8"',
     "Content-Transfer-Encoding: 8bit",
-    "X-PSS-Origin: claude-orchestrator",
-    "X-PSS-Status: draft-for-human-review",
+    "X-Liveryline-Origin: claude-orchestrator",
+    "X-Liveryline-Status: draft-for-human-review",
   ].filter(Boolean);
 
   return `${headers.join("\r\n")}\r\n\r\n${input.body.replace(/\r?\n/g, "\r\n")}`;
@@ -87,7 +107,6 @@ export async function createGmailDraft(input: {
   to: string;
   subject: string;
   body: string;
-  from?: string;
   cc?: string;
 }): Promise<DeliveryResult> {
   const target = "gmail:drafts";
@@ -104,18 +123,10 @@ export async function createGmailDraft(input: {
   try {
     const auth = buildAuth(GMAIL_SCOPES);
     const gmailClient = gmail({ version: "v1", auth });
-    const raw = base64Url(
-      buildMimeMessage({
-        to: input.to,
-        subject: input.subject,
-        body: input.body,
-        from: input.from ?? GOOGLE_CONFIG.impersonatedUser,
-        cc: input.cc,
-      }),
-    );
+    const raw = base64Url(buildMimeMessage(input));
 
     const response = await gmailClient.users.drafts.create({
-      userId: "me",
+      userId: WORKFLOW_CONFIG.gmailUserId,
       requestBody: { message: { raw } },
     });
 

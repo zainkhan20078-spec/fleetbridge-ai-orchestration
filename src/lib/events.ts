@@ -10,7 +10,10 @@
  * executes. Validation is strict: malformed events are rejected with field-level
  * issues and persisted with status `failed` so dispatch can replay them.
  */
+import { createHash } from "node:crypto";
 import { z } from "zod";
+import { isLasAirport } from "@/lib/airport";
+import { hasClockTime, parseDispatchDate } from "@/lib/time";
 
 export const CANONICAL_EVENT_TYPES = [
   "Reservation.Created",
@@ -59,18 +62,9 @@ const TYPE_ALIASES: Record<string, CanonicalEventType> = {
   shiftcomplete: "Shift.Completed",
 };
 
+// Exact aliases only: a substring match once turned "Reservation.Cancelled" into a confirmation.
 const canonicaliseType = (raw: string): CanonicalEventType => {
-  const normalised = raw.toLowerCase().replace(/[^a-z]/g, "");
-  const tail = normalised.includes("reservation")
-    ? "reservationcreated"
-    : normalised.includes("quote")
-      ? "quoterequested"
-      : normalised.includes("invoice")
-        ? "invoicepastdue"
-        : normalised.includes("shift")
-          ? "shiftcompleted"
-          : normalised;
-  const canonical = TYPE_ALIASES[tail] ?? TYPE_ALIASES[normalised];
+  const canonical = TYPE_ALIASES[raw.toLowerCase().replace(/[^a-z0-9]/g, "")];
   if (!canonical) throw new UnsupportedEventError(raw);
   return canonical;
 };
@@ -98,7 +92,9 @@ const pickRaw = (record: Record<string, unknown>, keys: string[]): unknown => {
   }
   for (const key of keys) {
     const normalised = key.toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (lookup.has(normalised)) return lookup.get(normalised);
+    // Zapier sends unmapped fields as "" or null; both mean the value is absent.
+    const value = lookup.get(normalised);
+    if (value !== undefined && value !== null && value !== "") return value;
   }
   return undefined;
 };
@@ -113,8 +109,13 @@ export type WebhookEnvelope = {
 
 /**
  * Unwrap a native or Zapier-wrapped webhook into a canonical envelope.
- * Event ids are synthesised deterministically from the payload when the
- * provider omits them, which preserves idempotency on retries.
+ *
+ * The event id is the idempotency key, so only ids that name a delivery qualify.
+ * `zap_id`, `webhook_id` and record ids such as `reservation_id` are shared by
+ * unrelated deliveries and would suppress them as duplicates. A generic `id`
+ * counts only beside a nested payload in a Zapier envelope (the documented
+ * `{ event, id, zap_meta, data }` form); in a flat body it is the record's id.
+ * Without a delivery id, a digest of the body still recognizes a redelivery.
  */
 export function unwrapEnvelope(body: unknown): WebhookEnvelope {
   if (!isRecord(body)) {
@@ -145,27 +146,23 @@ export function unwrapEnvelope(body: unknown): WebhookEnvelope {
       ? "zapier"
       : "native";
 
-  const candidatePayloads = [body.payload, body.data, body.record, body.object, body.body, body];
-  const payload = candidatePayloads.find((candidate): candidate is Record<string, unknown> =>
-    isRecord(candidate),
-  ) ?? body;
+  const nested = [body.payload, body.data, body.record, body.object, body.body].find(isRecord);
+  const payload = nested ?? body;
 
   const eventId =
-    pickString(body, ["event_id", "eventId", "id", "webhook_id", "zap_id", "delivery_id"]) ??
-    pickString(payload, ["event_id", "eventId", "webhook_id", "reservation_id", "ReservationID", "ID"]) ??
-    `synth-${eventType.toLowerCase()}-${stableHash(JSON.stringify(body))}`;
+    pickString(body, ["event_id", "delivery_id"]) ??
+    (nested && transport === "zapier" ? pickString(body, ["id"]) : undefined) ??
+    pickString(payload, ["event_id", "delivery_id"]) ??
+    `synth-${eventType.toLowerCase()}-${digest(body)}`;
 
   return { eventId, rawEventType: rawType, eventType, transport, payload };
 }
 
-/** Deterministic, non-cryptographic hash used only for synthesised event ids. */
-function stableHash(input: string): string {
-  let hash = 5381;
-  for (let i = 0; i < input.length; i += 1) {
-    hash = (hash * 33) ^ input.charCodeAt(i);
-  }
-  return (hash >>> 0).toString(16);
-}
+/** `zap_meta` is left out because its attempt counter changes on every retry. */
+const digest = (body: Record<string, unknown>): string =>
+  createHash("sha256")
+    .update(JSON.stringify({ ...body, zap_meta: undefined }))
+    .digest("hex");
 
 /* -------------------------------------------------------------------------- */
 /* Field-level schemas                                                        */
@@ -173,10 +170,15 @@ function stableHash(input: string): string {
 
 const isoDateTime = z
   .union([z.string(), z.date()])
-  .transform((value) => (value instanceof Date ? value : new Date(value)))
+  .transform((value) => (value instanceof Date ? value : parseDispatchDate(value)))
   .refine((value) => !Number.isNaN(value.getTime()), {
     message: "Must be a parseable ISO-8601 date-time.",
   });
+
+// A pickup without a clock time would be confirmed to the guest at an invented hour.
+const pickupDateTime = z
+  .union([z.date(), z.string().refine(hasClockTime, { message: "Must include a pickup time." })])
+  .pipe(isoDateTime);
 
 const locationSchema = z.union([
   z.string(),
@@ -196,22 +198,24 @@ const locationSchema = z.union([
     .passthrough(),
 ]);
 
+// Strict on purpose: stripping stray characters read "135-150" as 135 and "$135 (2 hr)" as 1352.
 const fareSchema = z
   .union([z.number(), z.string()])
   .transform((value) => {
     if (typeof value === "number") return value;
-    const parsed = Number.parseFloat(value.replace(/[^0-9.\-]/g, ""));
-    return Number.isFinite(parsed) ? parsed : Number.NaN;
+    const cleaned = value.replace(/usd|[$,\s]/gi, "");
+    return /^\d+(\.\d+)?$/.test(cleaned) ? Number(cleaned) : Number.NaN;
   })
   .refine((value) => Number.isFinite(value) && value >= 0, {
     message: "Fare must be a non-negative number.",
   });
 
+// Commas and angle brackets would add recipients to the drafted message.
 const emailSchema = z
   .string()
   .trim()
   .min(3)
-  .refine((value) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value), {
+  .refine((value) => /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/.test(value), {
     message: "Must be a valid email address.",
   });
 
@@ -219,7 +223,7 @@ const quoteFields = {
   passenger_name: z.string().trim().min(2),
   passenger_email: emailSchema.optional(),
   passenger_phone: z.string().trim().optional(),
-  pickup_datetime: isoDateTime,
+  pickup_datetime: pickupDateTime,
   pickup_location: locationSchema,
   dropoff_location: locationSchema,
   vehicle_type_requested: z.string().trim().min(2),
@@ -277,7 +281,7 @@ const normaliseLocation = (value: z.infer<typeof locationSchema>): NormalizedLoc
       city: "",
       state: "NV",
       postalCode: null,
-      airportCode: /las|harry reid|mccarran|airport/i.test(value) ? "LAS" : null,
+      airportCode: isLasAirport(value) ? "LAS" : null,
     };
   }
   const line1 = value.line1 ?? value.line_1 ?? value.address ?? "";
@@ -286,13 +290,15 @@ const normaliseLocation = (value: z.infer<typeof locationSchema>): NormalizedLoc
   const postalCode = value.postal_code ?? value.postalCode ?? null;
   const airport = value.airport_code ?? value.airportCode ?? value.airport ?? null;
   const rendered = [line1, city, state].filter(Boolean).join(", ");
+  const isLas = airport?.toUpperCase() === "LAS" || isLasAirport(rendered);
   return {
-    raw: rendered || line1 || city,
+    // Pricing and letters only see `raw`, so the structured code has to survive into it.
+    raw: isLas && !isLasAirport(rendered) ? `${rendered} (LAS)` : rendered,
     line1,
     city,
     state,
     postalCode,
-    airportCode: airport ?? (/las|harry reid|mccarran|airport/i.test(rendered) ? "LAS" : null),
+    airportCode: isLas ? "LAS" : airport,
   };
 };
 
@@ -494,5 +500,3 @@ export function normalizeEvent(eventType: CanonicalEventType, payload: Record<st
   }
 }
 
-export const describeLocation = (location: NormalizedLocation): string =>
-  location.raw || [location.line1, location.city, location.state].filter(Boolean).join(", ");

@@ -7,29 +7,33 @@
  *   → Gmail DRAFT for the controller
  *   → high-priority Slack card in #ar-alerts with a link to the draft
  *   → invoice status moves to `escalated`
+ *
+ * An escalated invoice is re-drafted only on a request for that invoice; a resolved one never is.
  */
-import { eq } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invoices } from "@/db/schema";
 import { runClaudeJson } from "@/lib/claude/client";
 import { fallbackArDraft } from "@/lib/claude/fallbacks";
 import {
-  arEscalationSchema,
+  arDraftSchema,
   buildArEscalationPrompt,
   buildSystemPrompt,
   type ArEscalationDraft,
 } from "@/lib/claude/prompts";
 import { BRAND, WORKFLOW_CONFIG } from "@/lib/config";
+import { closePendingReminders } from "@/lib/invoices";
 import { artifactUrl, recordArtifact } from "@/lib/artifacts";
 import type { NormalizedInvoiceEvent } from "@/lib/events";
 import { createGmailDraft } from "@/lib/integrations/google";
 import {
   buildArEscalationBlocks,
+  escapeSlack,
   postSlackMessage,
   resolveChannel,
 } from "@/lib/integrations/slack";
 import { formatUsd } from "@/lib/pricing";
-import { failRun, finishRun, loadKnowledgeContext, startRun, type RunMode } from "@/lib/workflows/shared";
+import { failRun, finishRun, loadKnowledgeContext, skipRun, startRun, type RunMode } from "@/lib/workflows/shared";
 
 export type ModuleBResult = {
   runId: string;
@@ -42,8 +46,9 @@ export type ModuleBResult = {
 export async function runModuleB(input: {
   providerEventId: string;
   invoice: typeof invoices.$inferSelect;
-  relationshipYears: number;
   trigger: "webhook" | "cron" | "manual";
+  /** Defaults to true for manual runs. A sweep started by hand passes false. */
+  reescalate?: boolean;
 }): Promise<ModuleBResult> {
   const run = await startRun({
     module: "B",
@@ -51,25 +56,44 @@ export async function runModuleB(input: {
     eventId: input.providerEventId,
   });
 
-  const threshold = WORKFLOW_CONFIG.arEscalationDays;
-  if (input.invoice.daysPastDue <= threshold) {
-    const summary = `Invoice ${input.invoice.invoiceNumber} is ${input.invoice.daysPastDue} days past due — below the ${threshold}-day escalation threshold. Monitoring only.`;
-    await finishRun(run.id, {
-      summary,
-      meta: {
-        mode: "simulated",
-        model: "policy-gate",
-        latencyMs: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        retries: 0,
-        error: null,
-      },
-      output: { skipped: true, daysPastDue: input.invoice.daysPastDue, threshold },
-    });
+  const skip = async (summary: string): Promise<ModuleBResult> => {
+    await skipRun(run.id, summary, { daysPastDue: input.invoice.daysPastDue });
     return { runId: run.id, status: "skipped", mode: "simulated", summary };
+  };
+
+  const { invoiceNumber, daysPastDue } = input.invoice;
+  const threshold = WORKFLOW_CONFIG.arEscalationDays;
+  // Read again: the caller's row may predate a payment.
+  const [current] = await db
+    .select({ status: invoices.status })
+    .from(invoices)
+    .where(eq(invoices.id, input.invoice.id))
+    .limit(1);
+  if (current?.status === "resolved") {
+    return skip(`Invoice ${invoiceNumber} is marked paid and stays resolved. No reminder drafted.`);
+  }
+  if (daysPastDue <= threshold) {
+    return skip(`Invoice ${invoiceNumber} is ${daysPastDue} days past due, below the ${threshold}-day escalation threshold. Monitoring only.`);
+  }
+  if (Number.parseFloat(input.invoice.balanceDue) <= 0) {
+    return skip(`Invoice ${invoiceNumber} has no balance due. No letter drafted.`);
   }
 
+  // Claimed before drafting, so two concurrent events cannot both produce a letter.
+  let claimed = false;
+  if (!(input.reescalate ?? input.trigger === "manual")) {
+    const rows = await db
+      .update(invoices)
+      .set({ status: "escalated" })
+      .where(and(eq(invoices.id, input.invoice.id), eq(invoices.status, "tracked")))
+      .returning({ id: invoices.id });
+    if (rows.length === 0) {
+      return skip(`Invoice ${invoiceNumber} is already escalated. No new letter drafted.`);
+    }
+    claimed = true;
+  }
+
+  let drafted = false;
   try {
     const receipt = {
       corporateName: input.invoice.corporateName,
@@ -78,17 +102,16 @@ export async function runModuleB(input: {
       balanceDue: Number.parseFloat(input.invoice.balanceDue),
       daysPastDue: input.invoice.daysPastDue,
       dueDate: input.invoice.dueDate ? input.invoice.dueDate.toISOString() : null,
-      relationshipYears: input.relationshipYears,
     };
 
     const knowledge = await loadKnowledgeContext();
     const system = buildSystemPrompt(knowledge);
-    const { prompt } = buildArEscalationPrompt(receipt);
+    const prompt = buildArEscalationPrompt(receipt);
 
     const { data: draft, meta } = await runClaudeJson<ArEscalationDraft>({
       system,
       prompt,
-      schema: arEscalationSchema,
+      schema: arDraftSchema(receipt),
       fallback: () => fallbackArDraft(receipt),
       maxTokens: 1400,
       temperature: 0.25,
@@ -114,6 +137,7 @@ export async function runModuleB(input: {
       metadata: {
         module: "B",
         escalationLevel: draft.escalation_level,
+        invoiceId: input.invoice.id,
         invoiceNumber: input.invoice.invoiceNumber,
         corporateName: input.invoice.corporateName,
         balanceDue: receipt.balanceDue,
@@ -127,47 +151,59 @@ export async function runModuleB(input: {
       },
     });
 
-    const alertText = `AR escalation — ${input.invoice.corporateName} · Invoice ${input.invoice.invoiceNumber} · ${formatUsd(receipt.balanceDue)} · ${receipt.daysPastDue} days past due (${draft.escalation_level}). Draft: ${draft.subject}`;
-
-    const slack = await postSlackMessage({
-      target: "ar",
-      text: alertText,
-      blocks: buildArEscalationBlocks({
-        corporateName: input.invoice.corporateName,
-        invoiceNumber: input.invoice.invoiceNumber,
-        balanceDue: formatUsd(receipt.balanceDue),
-        daysPastDue: receipt.daysPastDue,
-        escalationLevel: draft.escalation_level,
-        draftUrl: artifactUrl(draftArtifact.id),
-        gmailUrl: delivery.url,
-      }),
-    });
-
-    await recordArtifact({
-      runId: run.id,
-      kind: "slack_message",
-      provider: "slack",
-      target: slack.channel,
-      title: `AR escalation — ${input.invoice.corporateName}`,
-      body: `${alertText}\n\nDraft console link: ${artifactUrl(draftArtifact.id)}`,
-      reference: slack.reference,
-      url: null,
-      mode: slack.mode,
-      metadata: {
-        module: "B",
-        channelResolved: resolveChannel("ar"),
-        invoiceNumber: input.invoice.invoiceNumber,
-        draftArtifactId: draftArtifact.id,
-        escalationLevel: draft.escalation_level,
-      },
-    });
-
-    await db
+    drafted = true;
+    const escalated = await db
       .update(invoices)
       .set({ status: "escalated", lastEventAt: new Date() })
-      .where(eq(invoices.id, input.invoice.id));
+      // A payment recorded while the letter was being drafted wins.
+      .where(and(eq(invoices.id, input.invoice.id), ne(invoices.status, "resolved")))
+      .returning({ id: invoices.id });
+    // That payment came before this draft existed, so it could not close it.
+    if (escalated.length === 0) await closePendingReminders(db, input.invoice.id);
 
-    const summary = `AR escalation drafted for ${input.invoice.corporateName} (${draft.escalation_level}) · ${formatUsd(receipt.balanceDue)} · ${receipt.daysPastDue} days past due`;
+    const alertText = `AR reminder: ${input.invoice.corporateName}, invoice ${input.invoice.invoiceNumber}, ${formatUsd(receipt.balanceDue)}, ${receipt.daysPastDue} days past due (${draft.escalation_level}). Draft: ${draft.subject}`;
+
+    // A failed alert must not fail the run: a retry would draft the letter again.
+    let slackReference: string | null = null;
+    try {
+      const slack = await postSlackMessage({
+        target: "ar",
+        text: escapeSlack(alertText),
+        blocks: buildArEscalationBlocks({
+          corporateName: input.invoice.corporateName,
+          invoiceNumber: input.invoice.invoiceNumber,
+          balanceDue: formatUsd(receipt.balanceDue),
+          daysPastDue: receipt.daysPastDue,
+          escalationLevel: draft.escalation_level,
+          draftUrl: artifactUrl(draftArtifact.id),
+          gmailUrl: delivery.url,
+        }),
+      });
+      slackReference = slack.reference;
+
+      await recordArtifact({
+        runId: run.id,
+        kind: "slack_message",
+        provider: "slack",
+        target: slack.channel,
+        title: `AR reminder: ${input.invoice.corporateName}`,
+        body: `${alertText}\n\nDraft console link: ${artifactUrl(draftArtifact.id)}`,
+        reference: slack.reference,
+        url: null,
+        mode: slack.mode,
+        metadata: {
+          module: "B",
+          channelResolved: resolveChannel("ar"),
+          invoiceNumber: input.invoice.invoiceNumber,
+          draftArtifactId: draftArtifact.id,
+          escalationLevel: draft.escalation_level,
+        },
+      });
+    } catch (error) {
+      console.error("[module-b] Slack alert failed", { invoiceNumber }, error);
+    }
+
+    const summary = `AR reminder drafted for ${input.invoice.corporateName} (${draft.escalation_level}): ${formatUsd(receipt.balanceDue)}, ${receipt.daysPastDue} days past due${slackReference ? "" : ". Slack alert failed"}`;
     await finishRun(run.id, {
       summary,
       meta,
@@ -179,13 +215,19 @@ export async function runModuleB(input: {
         recipient: receipt.billingContactEmail,
         recommendedActions: draft.recommended_actions ?? [],
         draftReference: delivery.reference,
-        slackReference: slack.reference,
+        slackReference,
         draftArtifactId: draftArtifact.id,
       },
     });
 
     return { runId: run.id, status: "succeeded", mode: meta.mode, summary, draft };
   } catch (error) {
+    if (claimed && !drafted) {
+      await db
+        .update(invoices)
+        .set({ status: "tracked" })
+        .where(and(eq(invoices.id, input.invoice.id), eq(invoices.status, "escalated")));
+    }
     await failRun(run.id, error, "AR escalation workflow failed.");
     throw error;
   }
@@ -193,36 +235,22 @@ export async function runModuleB(input: {
 
 /** Used by the webhook pipeline to persist/refresh receivable state. */
 export async function upsertInvoice(invoice: NormalizedInvoiceEvent): Promise<typeof invoices.$inferSelect> {
-  const existing = await db.select().from(invoices).where(eq(invoices.externalId, invoice.externalId)).limit(1);
-  if (existing[0]) {
-    const [updated] = await db
-      .update(invoices)
-      .set({
-        balanceDue: invoice.balanceDue.toFixed(2),
-        daysPastDue: invoice.daysPastDue,
-        billingContactEmail: invoice.billingContactEmail,
-        corporateName: invoice.corporateName,
-        invoiceNumber: invoice.invoiceNumber,
-        dueDate: invoice.dueDate ? new Date(invoice.dueDate) : existing[0].dueDate,
-        lastEventAt: new Date(),
-      })
-      .where(eq(invoices.id, existing[0].id))
-      .returning();
-    return updated;
-  }
-
-  const [inserted] = await db
+  const fields = {
+    invoiceNumber: invoice.invoiceNumber,
+    corporateName: invoice.corporateName,
+    billingContactEmail: invoice.billingContactEmail,
+    balanceDue: invoice.balanceDue.toFixed(2),
+    daysPastDue: invoice.daysPastDue,
+    dueDate: invoice.dueDate ? new Date(invoice.dueDate) : null,
+  };
+  const [row] = await db
     .insert(invoices)
-    .values({
-      externalId: invoice.externalId,
-      invoiceNumber: invoice.invoiceNumber,
-      corporateName: invoice.corporateName,
-      billingContactEmail: invoice.billingContactEmail,
-      balanceDue: invoice.balanceDue.toFixed(2),
-      daysPastDue: invoice.daysPastDue,
-      dueDate: invoice.dueDate ? new Date(invoice.dueDate) : null,
-      status: "tracked",
+    .values({ ...fields, externalId: invoice.externalId, status: "tracked" })
+    .onConflictDoUpdate({
+      target: invoices.externalId,
+      // Status is left alone, and an event without a due date keeps the known one.
+      set: { ...fields, dueDate: sql`coalesce(excluded.due_date, ${invoices.dueDate})`, lastEventAt: new Date() },
     })
     .returning();
-  return inserted;
+  return row;
 }

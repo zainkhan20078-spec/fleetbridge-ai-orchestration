@@ -6,9 +6,12 @@
  * quality: the operational pipeline must still produce reviewable drafts, and
  * every degraded artefact is labelled `mode: simulated|degraded` in the console.
  */
+import { isLasAirport } from "@/lib/airport";
+import { arEscalationLevel } from "@/lib/claude/prompts";
 import { BRAND } from "@/lib/config";
 import type { NormalizedQuoteEvent } from "@/lib/events";
 import { formatUsd, type QuoteBreakdown } from "@/lib/pricing";
+import { formatDay, parseDispatchDate } from "@/lib/time";
 import type {
   ArEscalationDraft,
   ArPromptInput,
@@ -18,12 +21,13 @@ import type {
 } from "@/lib/claude/prompts";
 
 const HONORIFICS = /^(mr|mrs|ms|dr|mx|sir|madam)\.?\s+/i;
+const SUFFIXES = /,?\s+(jr|sr|ii|iii|iv|md|phd|esq)\.?$/i;
 
+/** Without an honorific the full name is used: guessing a title or a surname order offends guests. */
 export function honoredSurname(fullName: string): string {
-  const trimmed = fullName.trim();
+  const trimmed = fullName.trim().replace(SUFFIXES, "");
   const parts = trimmed.split(/\s+/);
-  if (HONORIFICS.test(trimmed)) return `${parts[0]} ${parts[parts.length - 1]}`;
-  return parts[parts.length - 1] ?? trimmed;
+  return HONORIFICS.test(trimmed) ? `${parts[0]} ${parts[parts.length - 1]}` : trimmed;
 }
 
 const formatPickup = (iso: string): string =>
@@ -42,39 +46,41 @@ export function fallbackQuoteDraft(
   reservation: NormalizedQuoteEvent,
   breakdown: QuoteBreakdown,
 ): EmailDraft {
-  const isAirport =
-    /las|harry reid|mccarran|airport/i.test(reservation.pickupLocation.raw) ||
-    /las|harry reid|mccarran|airport/i.test(reservation.dropoffLocation.raw);
+  // Meet-and-greet language only applies when the guest is arriving, not departing.
+  const arriving = isLasAirport(reservation.pickupLocation.raw);
+  const curbside =
+    breakdown.vehicleClass === "sedan" && reservation.passengers <= 3 && !reservation.corporateAccountId;
 
-  const arrivalParagraph = isAirport
-    ? reservation.vehicleTypeRequested.toLowerCase().includes("sedan") && reservation.passengers <= 3
+  const arrivalParagraph = !arriving
+    ? "Your chauffeur will stage at the pickup address fifteen minutes before the reserved time and will remain available by telephone."
+    : curbside
       ? "Your chauffeur will meet you curbside at the outer curb of your arrival terminal between pillars. Should you prefer a baggage claim greeting, kindly reply to this message and we will arrange it."
-      : "Your chauffeur will meet you at baggage claim holding a Personal Sedan Services tablet sign displaying your surname. Sixty complimentary minutes from wheels-down are included."
-    : "Your chauffeur will stage at the pickup address fifteen minutes before the reserved time and will remain available by telephone.";
+      : `Your chauffeur will meet you at baggage claim holding a ${BRAND.name} tablet sign displaying your surname. Sixty complimentary minutes from wheels-down are included.`;
 
-  const rateLines = breakdown.lines
-    .map((line) => `${line.label}: ${formatUsd(line.amount)}`)
-    .join("\n");
+  const rateBlock = breakdown.quotable
+    ? `Rate, itemized:
+${breakdown.lines.map((line) => `${line.label}: ${formatUsd(line.amount)}`).join("\n")}
 
-  const statusParagraph =
-    breakdown.guardrail === "review"
+Total: ${formatUsd(breakdown.total)} USD, inclusive of gratuity.`
+    : "Rate: our dispatch office will confirm the appropriate vehicle and your fare.";
+
+  const statusParagraph = !breakdown.quotable
+    ? "A member of our reservations team will write to you with these details before your journey."
+    : breakdown.guardrail === "review"
       ? "The rate above is pending final confirmation by our dispatch office; a member of the reservations team will confirm it in writing before your journey."
       : "A member of our reservations team will confirm these arrangements in writing before your journey.";
 
   const body = `Dear ${honoredSurname(reservation.passengerName)},
 
-Thank you for your inquiry. ${BRAND.name} is pleased to arrange the following chauffeured service.
+Thank you for your inquiry. ${BRAND.name} is pleased to assist with the following chauffeured service.
 
 ${formatPickup(reservation.pickupDatetime)}
 Pickup: ${reservation.pickupLocation.raw}
 Destination: ${reservation.dropoffLocation.raw}
-Vehicle: ${breakdown.vehicleName}
-Passengers: ${reservation.passengers}${reservation.flightNumber ? `\nFlight: ${reservation.flightNumber} (tracked live)` : ""}
+Vehicle: ${breakdown.quotable ? breakdown.vehicleName : `${reservation.vehicleTypeRequested} (to be confirmed)`}
+Passengers: ${reservation.passengers}${reservation.flightNumber ? `\nFlight: ${reservation.flightNumber}` : ""}
 
-Rate, itemized:
-${rateLines}
-
-Total: ${formatUsd(breakdown.total)} USD, inclusive of gratuity.
+${rateBlock}
 
 ${arrivalParagraph}
 
@@ -82,7 +88,8 @@ ${statusParagraph}
 
 Respectfully,
 Reservations
-${BRAND.name} · Las Vegas, Nevada · ${BRAND.phone}`;
+${BRAND.name}, Las Vegas, Nevada
+${BRAND.phone}`;
 
   const riskFlags = [
     ...(reservation.flightNumber ? [] : ["Flight number not supplied; confirm with the passenger."]),
@@ -91,23 +98,18 @@ ${BRAND.name} · Las Vegas, Nevada · ${BRAND.phone}`;
   ];
 
   return {
-    subject: `Chauffeured Service Confirmation — ${new Date(reservation.pickupDatetime).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    })}`,
+    subject: `Chauffeured Service Confirmation, ${formatDay(new Date(reservation.pickupDatetime))}`,
     body,
     internal_note:
       riskFlags.length > 0
         ? riskFlags.join(" ")
-        : "All trip fields present. Fare reconciles with the pricing guardrail.",
+        : "All trip fields present. Dispatch's fare matches the calculated fare.",
     risk_flags: riskFlags,
   };
 }
 
 export function fallbackArDraft(input: ArPromptInput): ArEscalationDraft {
-  const level: ArEscalationDraft["escalation_level"] =
-    input.daysPastDue <= 45 ? "courtesy" : input.daysPastDue <= 75 ? "firm" : "final";
+  const level = arEscalationLevel(input.daysPastDue);
 
   const opening =
     level === "courtesy"
@@ -127,10 +129,10 @@ export function fallbackArDraft(input: ArPromptInput): ArEscalationDraft {
 
 ${opening}
 
-For more than ${input.relationshipYears} years, ${BRAND.name} has been privileged to serve ${input.corporateName} with discretion and precision, and we hold that relationship in the highest regard.
+${BRAND.name} has been privileged to serve ${input.corporateName} with discretion and precision, and we hold that relationship in the highest regard.
 
 Invoice: ${input.invoiceNumber}
-Original due date: ${input.dueDate ? new Date(input.dueDate).toLocaleDateString("en-US") : "on file"}
+Original due date: ${input.dueDate ? formatDay(parseDispatchDate(input.dueDate)) : "on file"}
 Days past due: ${input.daysPastDue}
 Balance due: ${formatUsd(input.balanceDue)} USD
 
@@ -140,10 +142,11 @@ For remittance confirmation or a copy of the invoice, kindly contact Accounts Re
 
 Respectfully,
 Accounts Receivable
-${BRAND.name} · Las Vegas, Nevada · ${BRAND.phone}`;
+${BRAND.name}, Las Vegas, Nevada
+${BRAND.phone}`;
 
   return {
-    subject: `Outstanding Balance — Invoice ${input.invoiceNumber} (${input.daysPastDue} Days Past Due)`,
+    subject: `Outstanding Balance: Invoice ${input.invoiceNumber} (${input.daysPastDue} Days Past Due)`,
     body,
     escalation_level: level,
     recommended_actions:
@@ -152,23 +155,16 @@ ${BRAND.name} · Las Vegas, Nevada · ${BRAND.phone}`;
         : level === "firm"
           ? ["Obtain written remittance date", "Verify invoice receipt with AP"]
           : ["Confirm invoice was received", "Offer a duplicate copy of the invoice"],
-    internal_note: `${input.daysPastDue} days past due · ${formatUsd(input.balanceDue)} outstanding · relationship ${input.relationshipYears} years.`,
+    internal_note: `${input.daysPastDue} days past due, ${formatUsd(input.balanceDue)} outstanding.`,
   };
 }
 
 export function fallbackDispatchAudit(batch: DispatchBatch): DispatchAuditOutput {
-  const totalTrips = batch.shifts.reduce((sum, shift) => sum + shift.trips_completed, 0);
-  const totalRevenue = batch.shifts.reduce((sum, shift) => sum + shift.total_revenue, 0);
+  const { totals } = batch;
   const communications = [...batch.inquiries, ...batch.phone_transcripts];
-  const averageSeconds =
-    communications.length === 0
-      ? 0
-      : Math.round(
-          communications.reduce((sum, item) => sum + item.response_time_seconds, 0) / communications.length,
-        );
-
   const slow = communications.filter((item) => item.response_time_seconds > 900);
   const incidentShifts = batch.shifts.filter((shift) => shift.incident_flags.length > 0);
+  const failed = batch.operational_context.failed_events;
   const anomalies: DispatchAuditOutput["anomalies"] = [];
 
   for (const shift of incidentShifts) {
@@ -184,56 +180,49 @@ export function fallbackDispatchAudit(batch: DispatchBatch): DispatchAuditOutput
       severity: item.response_time_seconds > 1800 ? "critical" : "watch",
       category: "Response latency",
       detail: `${item.customer_name} waited ${Math.round(item.response_time_seconds / 60)} minutes for a reply.`,
-      recommended_action: "Reassign first-response ownership during the 09:00 to 17:00 peak window.",
+      recommended_action: "Review first-response ownership for this period.",
     });
   }
-  if (batch.operational_context.failed_events > 0) {
+  if (failed > 0) {
     anomalies.push({
       severity: "critical",
       category: "Automation failure",
-      detail: `${batch.operational_context.failed_events} webhook event(s) failed processing in the last 24 hours.`,
-      recommended_action: "Replay the failed events from the console and verify Limo Anywhere credentials.",
-    });
-  }
-  if (anomalies.length === 0) {
-    anomalies.push({
-      severity: "watch",
-      category: "Coverage",
-      detail: "No critical anomalies detected. Continue monitoring the overnight arrival window.",
-      recommended_action: "Maintain the current staffing profile.",
+      detail: `${failed} webhook event(s) failed processing in the audit window.`,
+      recommended_action: "Replay the failed events from the console and check the stored error.",
     });
   }
 
+  // This composer cannot read message wording, so it says so instead of claiming to have.
   const toneScore = slow.length === 0 && incidentShifts.length === 0 ? 4.8 : slow.length > 1 ? 4.2 : 4.5;
+  const seconds = totals.average_response_seconds;
+  const minutes = Math.round(seconds / 60);
   const responseGrade =
-    averageSeconds < 300 ? "5 stars" : averageSeconds < 900 ? "4 stars" : averageSeconds < 1800 ? "3 stars" : "2 stars";
-  const overall = Math.round(((toneScore + (averageSeconds < 900 ? 4.6 : 3.4)) / 2) * 10) / 10;
+    totals.inquiries === 0 ? "Not graded" : seconds < 300 ? "5 stars" : seconds < 900 ? "4 stars" : seconds < 1800 ? "3 stars" : "2 stars";
 
   return {
     tone: {
       score: toneScore,
-      grade: toneScore >= 4.5 ? "Exemplary" : "Meets standard",
-      rationale:
-        "Written responses maintain formal address, itemized rate presentation and LAS arrival protocol. Two replies omitted a flight-tracking acknowledgment.",
+      grade: "Heuristic",
+      rationale: "Estimated from reply latency and incident counts only. Message wording was not reviewed.",
     },
     response_time: {
       grade: responseGrade,
-      average_seconds: averageSeconds,
-      rationale: `Average first response of ${Math.round(averageSeconds / 60)} minutes across ${communications.length} inbound communications. Telephone handling remains within sixty seconds; email latency concentrates in the afternoon window.`,
+      average_seconds: seconds,
+      rationale: `Average first response of ${minutes} minutes across ${totals.inquiries} inbound communications.`,
     },
     anomalies,
     kpis: {
-      total_trips: totalTrips,
-      revenue_estimate: Math.round(totalRevenue * 100) / 100,
-      inquiries: communications.length,
+      total_trips: totals.total_trips,
+      revenue_estimate: totals.revenue,
+      inquiries: totals.inquiries,
       drafts_created: batch.operational_context.drafts_created,
     },
-    executive_summary: `The window closed with ${totalTrips} completed trips and ${formatUsd(totalRevenue)} in recognized revenue across ${batch.shifts.length} chauffeur shifts. ${communications.length} inbound communications were handled at an average first response of ${Math.round(averageSeconds / 60)} minutes. ${slow.length} inquiry or transcript exceeded the fifteen-minute standard and requires dispatch review. ${batch.operational_context.quotes_processed} quotes and ${batch.operational_context.drafts_created} Gmail drafts were prepared, with ${batch.operational_context.ar_escalations} receivables escalated. Service quality remains consistent with the five-star standard; latency, not tone, is the single material exposure.`,
+    executive_summary: `The window closed with ${totals.total_trips} completed trips and ${formatUsd(totals.revenue)} in reported revenue. Inbound communications: ${totals.inquiries}, with an average first response of ${minutes} minutes. Replies over fifteen minutes: ${slow.length}. Quotes processed: ${batch.operational_context.quotes_processed}; Gmail drafts prepared: ${batch.operational_context.drafts_created}; receivables escalated: ${batch.operational_context.ar_escalations}.`,
     recommendations: [
-      "Assign a dedicated first-response owner between 13:00 and 17:00.",
-      "Require flight-number capture on every airport quote request.",
-      "Review the overnight arrival protocol with the Friday chauffeur rotation.",
+      ...(slow.length > 0 ? ["Review the replies that exceeded fifteen minutes."] : []),
+      ...(incidentShifts.length > 0 ? ["Follow up on the reported chauffeur incidents."] : []),
+      ...(failed > 0 ? ["Clear the failed webhook events."] : []),
     ],
-    overall_score: overall,
+    overall_score: Math.round(((toneScore + (seconds < 900 ? 4.6 : 3.4)) / 2) * 10) / 10,
   };
 }
