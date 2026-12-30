@@ -1,26 +1,36 @@
 # Architecture
 
+For developers and reviewers who want to know how Liveryline is built, how it fails and where it stops.
+
 - [Components](#components)
 - [Data flow](#data-flow)
 - [Data model](#data-model)
+- [Design decisions](#design-decisions)
 - [Failure handling](#failure-handling)
 - [Limits](#limits)
 
 ## Components
 
-One Next.js application and one Postgres database.
+One Next.js application and one Postgres database. Bookings, invoices and shifts pass through the same stations.
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="media/architecture-phone-dark.png">
+  <source media="(max-width: 600px)" srcset="media/architecture-phone-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="media/architecture-dark.png">
+  <img src="media/architecture-light.png" width="100%" alt="Three lines through the same stations. Each passes the webhook, where the signature is checked, and Postgres, where the event is stored once. A booking is priced from the price table, an invoice is checked for being over 30 days past due, and a shift is kept for the daily audit. Claude writes, or a template if it cannot. A booking becomes a Gmail draft, an invoice a Gmail draft and a Slack alert, both waiting for you to decide. Shifts end in the daily audit, a Sheets row and a Slack summary.">
+</picture>
 
 | Component | Code | Job |
 | --- | --- | --- |
-| Access rules | [proxy.ts](../src/proxy.ts), [auth.ts](../src/lib/auth.ts) | Session, origin and fail-closed checks |
+| Access rules | [proxy.ts](../src/proxy.ts), [src/lib/auth](../src/lib/auth) | Session, origin and fail-closed checks |
 | Console and API | [src/app](../src/app) | Pages and route handlers |
-| Pipeline | [pipeline.ts](../src/lib/pipeline.ts), [events.ts](../src/lib/events.ts) | Verify, store once, validate, route |
-| Pricing | [pricing.ts](../src/lib/pricing.ts) | Fare from the price table |
-| Workflows | [src/lib/workflows](../src/lib/workflows) | Booking letters (module A), invoice reminders (B), daily audit (C) |
-| Writing | [src/lib/claude](../src/lib/claude) | Prompts, Claude client and templates |
+| Events | [src/lib/events](../src/lib/events) | Verify, store once, validate, route |
+| Pricing | [pricing.ts](../src/lib/bookings/pricing.ts) | Fare from the price table |
+| Workflows | [bookings/letter](../src/lib/bookings/letter), [invoices/reminder](../src/lib/invoices/reminder), [audit](../src/lib/audit) | Booking letters, invoice reminders and the daily audit, each with its prompt, schema and template |
+| Writing | [src/lib/claude](../src/lib/claude) | Claude client and what every prompt shares |
 | Delivery | [src/lib/integrations](../src/lib/integrations) | Gmail drafts, Sheets rows, Slack webhooks |
-| Review | [reviews.ts](../src/lib/reviews.ts) | Records approve or reject |
-| Payment | [invoices.ts](../src/lib/invoices.ts) | Marks an invoice resolved, from the console or `Invoice.Paid`, which ends reminders |
+| Review | [reviews.ts](../src/lib/drafts/reviews.ts) | Records approve or reject |
+| Payment | [payments.ts](../src/lib/invoices/payments.ts) | Marks an invoice resolved, from the console or `Invoice.Paid`, which ends reminders |
 
 ## Data flow
 
@@ -42,58 +52,27 @@ Everything runs inside the request that triggered it. There is no queue or backg
 
 The main tables. The columns shown are a selection; [schema.ts](../src/db/schema.ts) is complete. The links are by value: the database declares no foreign keys.
 
-```mermaid
-erDiagram
-  webhook_events ||--o| reservations : "event_id"
-  webhook_events ||--o{ workflow_runs : "event_id"
-  workflow_runs ||--o{ artifacts : "run_id"
-  knowledge_documents ||--o{ knowledge_revisions : "slug"
-  webhook_events {
-    uuid id
-    text source
-    text event_id
-    text status
-    jsonb payload
-  }
-  reservations {
-    text event_id
-    text passenger_name
-    numeric quoted_fare
-    numeric calculated_fare
-  }
-  workflow_runs {
-    text module
-    text status
-    text mode
-  }
-  artifacts {
-    text kind
-    text review_status
-    text review_note
-    timestamptz reviewed_at
-  }
-  invoices {
-    text external_id
-    int days_past_due
-    text status
-  }
-  shifts {
-    text external_id
-    numeric total_revenue
-  }
-  knowledge_documents {
-    text slug
-    int version
-    text xml_content
-  }
-  knowledge_revisions {
-    text slug
-    int version
-    text xml_content
-  }
-```
+| Table | Columns shown | Linked by |
+| --- | --- | --- |
+| `webhook_events` | id, source, event_id, status, payload | |
+| `reservations` | event_id, passenger_name, quoted_fare, calculated_fare | `event_id`, at most one for an event |
+| `workflow_runs` | module (`booking-letter`, `invoice-reminder` or `daily-audit`), status, mode | `event_id`, any number for an event |
+| `artifacts` | kind, review_status, review_note, reviewed_at | `run_id`, any number for a run |
+| `invoices` | external_id, days_past_due, status | |
+| `shifts` | external_id, total_revenue | |
+| `knowledge_documents` | slug, version, xml_content | |
+| `knowledge_revisions` | slug, version, xml_content | `slug`, any number for a document |
 
 `webhook_events` is unique on source and event id; `invoices` and `shifts` on their external id; `knowledge_revisions` on slug and version. Also present: `pricing_rules`, `communication_logs` and `dispatch_audits`.
+
+## Design decisions
+
+- **Drafts are never sent.** The [Gmail adapter](../src/lib/integrations/google/gmail.ts) creates drafts and has no send call. The `gmail.compose` scope would permit sending, so this is a property of the code, not of the permission ([record](decisions/0001-drafts-are-never-sent.md)).
+- **The model does no arithmetic.** [Fares are calculated in code](../src/lib/bookings/pricing.ts), and a model draft that states a dollar amount it was not given is rejected ([record](decisions/0002-prices-are-calculated-outside-the-model.md)).
+- **The same event never writes two letters.** Events are [unique on source and event id](../src/lib/events/claim.ts), and a failed one can be retried ([record](decisions/0004-redelivery-and-idempotency.md)).
+- **Two reviewers cannot both decide.** The status check is [part of the update](../src/lib/drafts/reviews.ts).
+- **Production refuses to run open.** Without a console password or webhook and cron secrets, the affected routes answer 503 unless demo mode is on ([proxy](../src/proxy.ts)).
+- **One shared login.** There are no user accounts ([record](decisions/0003-one-shared-login.md)).
 
 ## Failure handling
 
@@ -114,7 +93,17 @@ See the [redelivery rules](api.md#redelivery-rules) and [decision 0004](decision
 
 ## Limits
 
-The [README](../README.md#known-limits) lists the limits that matter when deciding whether to use it. These are the rest.
+These matter most when deciding whether to use it.
+
+- Claude, Gmail, Google Sheets and Slack have not been tested with real accounts, only in simulated mode and against local stand-ins that follow their published rules.
+- There is one shared password and no user accounts, so a decision cannot be attributed to a person.
+- Approving records a decision. You send the email from Gmail, and a rejected draft stays in Gmail until you delete it.
+- Letters state the calculated fare, not dispatch's quoted fare. A difference over 5% is flagged.
+- It is built around one operator in Las Vegas, with US dollars and a short built-in list of local areas for distances.
+- A payment is known only if your booking system sends `Invoice.Paid`. Otherwise you mark the invoice as paid by hand.
+
+The rest:
+
 
 - Sign-in throttling is counted per process. Signing out cannot revoke a cookie that was copied.
 - Drafts cannot be edited or rewritten in the console.

@@ -1,5 +1,7 @@
 # When something goes wrong
 
+For office staff who have a message on the screen and want to know what it means.
+
 Find the words you see. Parts shown as … change from case to case. `npm run check:connections` tests every connection and writes nothing; run it first when Claude, Google or Slack misbehaves.
 
 ## Who to call for what

@@ -1,0 +1,32 @@
+<!-- 1200 x 320. Margins 64, gaps 56, three stops of 208 and the decision at 280. -->
+<style>
+  body { background: var(--color-page); }
+  [data-theme="dark"] body { background: var(--color-ink); }
+  .coachline { top: 154px; }
+  ol { position: absolute; inset: 0 64px; display: flex; align-items: center; gap: 56px; list-style: none; }
+  li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 208px;
+    height: 192px;
+    background: #fff;
+    border-radius: 6px;
+    border: 1px solid var(--color-line);
+    text-align: center;
+  }
+  h2 { font-size: 32px; line-height: 36px; }
+  p { margin-top: 16px; font-size: 16px; line-height: 24px; color: var(--color-slate); }
+  li:last-child { width: 280px; height: 240px; background: var(--color-coach); border-color: var(--color-coach); color: #fff; }
+  [data-theme="dark"] li:last-child { background: var(--color-good); border-color: var(--color-good); }
+  li:last-child h2 { font-size: 48px; line-height: 52px; }
+  li:last-child p { color: #fff; }
+</style>
+<div class="coachline across"></div>
+<ol>
+  <li><h2>Booking<br />arrives</h2><p>From dispatch software</p></li>
+  <li><h2>Fare is<br />worked out</h2><p>By your rate rules</p></li>
+  <li><h2>Letter is<br />drafted</h2><p>Claude writes it</p></li>
+  <li><h2>You<br />decide</h2><p>Approve or reject. You send.</p></li>
+</ol>

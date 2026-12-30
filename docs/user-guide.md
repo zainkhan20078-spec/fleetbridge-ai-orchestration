@@ -1,5 +1,7 @@
 # User guide
 
+For dispatchers and office staff who use the console.
+
 - [Sign in](#sign-in)
 - [Overview](#overview)
 - [Read, approve and reject drafts](#read-approve-and-reject-drafts)
@@ -12,7 +14,7 @@
 - [Knowledge and restoring a version](#knowledge-and-restoring-a-version)
 - [Mobile use](#mobile-use)
 
-To follow along without a database or keys, start the demo as described in [Try it](../README.md#try-it). The pictures show sample data.
+To follow along without a database or keys, start the demo as described in [Try it](../README.md#try-it). The pictures show sample data. The demo has no password and listens on all network interfaces; to keep it on your own computer, run `npm run demo -- -H 127.0.0.1`.
 
 The sidebar lists what is connected. **Simulated** next to Claude, Gmail, Google Sheets or Slack means nothing is sent to that service. **Signed webhooks** shows whether incoming events must be signed.
 
@@ -214,6 +216,8 @@ If it goes wrong:
 
 ## Events and replay
 
+![Events with their status and outcome](media/events.png)
+
 Use this to see what arrived from dispatch and to retry one that failed.
 
 1. Choose **Events**.
@@ -236,6 +240,8 @@ If it goes wrong:
 
 ## Workflows and daily audit
 
+![The three workflows and their recent runs](media/workflows.png)
+
 Use this to see how the three jobs are doing and to run the audit.
 
 1. Choose **Workflows**. There is a panel each for **Booking letters**, **Invoice reminders** and **Daily audit**, saying when it starts, what it produces and what happens if it fails, with its last six runs.
@@ -256,6 +262,8 @@ If it goes wrong:
 - **Daily audit failed.** A Sheets or Slack delivery failed, or the database did. Open the run for the error, fix it and run the audit again. A retry can add a second Sheets row if the first one was written before the failure.
 
 ## Knowledge and restoring a version
+
+![The knowledge document editor](media/knowledge.png)
 
 Use this to change what Claude is told before it writes: brand voice, fleet, airport procedure and billing rules.
 

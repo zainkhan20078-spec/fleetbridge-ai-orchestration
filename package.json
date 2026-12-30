@@ -29,7 +29,7 @@
     "dev": "next dev",
     "demo": "node --import tsx scripts/dev/demo.ts",
     "sandbox": "node --import tsx scripts/dev/sandbox.ts",
-    "media": "node --import tsx scripts/capture.ts",
+    "media": "node --import tsx scripts/media/build.ts",
     "manual": "node --import tsx scripts/manual.ts",
     "build": "next build",
     "start": "node scripts/ops/start.mjs",

@@ -1,6 +1,7 @@
 /** Starts and stops the demo server that the media is recorded from. */
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 export type DemoServer = { url: string; password: string; stop: () => void };
@@ -13,13 +14,21 @@ const answers = async (url: string): Promise<boolean> => {
   }
 };
 
+const ROOT = path.resolve(__dirname, "../..");
+
+/** The file an npm script runs, so that moving it does not break the capture. */
+function scriptFile(name: string): string {
+  const { scripts } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> };
+  return scripts[name].split(" ").at(-1)!;
+}
+
 export async function startDemo(port: number): Promise<DemoServer> {
   const url = `http://localhost:${port}`;
   // Recording somebody else's server would capture, and change, their data.
   if (await answers(url)) throw new Error(`Something is already running on ${url}.`);
 
   const password = randomBytes(12).toString("base64url");
-  const child = launch(["scripts/dev/demo.ts", "-H", "127.0.0.1"], {
+  const child = launch([scriptFile("demo"), "-H", "127.0.0.1"], {
     PORT: String(port),
     CONSOLE_PASSWORD: password,
     SESSION_SECRET: randomBytes(32).toString("base64url"),
@@ -35,7 +44,7 @@ export async function startDemo(port: number): Promise<DemoServer> {
 export async function startSandbox(port: number, pagePort: number): Promise<DemoServer & { pretend: string }> {
   const url = `http://127.0.0.1:${port}`;
   if (await answers(url)) throw new Error(`Something is already running on ${url}.`);
-  const child = launch(["scripts/dev/sandbox.ts"], { PORT: String(port), SANDBOX_PORT: String(pagePort), DEMO_DATA_DIR: "" });
+  const child = launch([scriptFile("sandbox")], { PORT: String(port), SANDBOX_PORT: String(pagePort), DEMO_DATA_DIR: "" });
   await ready(child, url);
   const password = /Console password: (\S+)/.exec(child.log())?.[1];
   if (!password) {
@@ -50,7 +59,7 @@ type Child = { log: () => string; exited: () => boolean; stop: () => void };
 function launch(args: string[], env: Record<string, string>): Child {
   const windows = process.platform === "win32";
   const child = spawn(process.execPath, ["--import", "tsx", ...args], {
-    cwd: path.resolve(__dirname, "../.."),
+    cwd: ROOT,
     env: { ...process.env, ...env },
     detached: !windows,
     stdio: ["ignore", "pipe", "pipe"],

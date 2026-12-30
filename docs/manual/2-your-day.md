@@ -1,5 +1,7 @@
 # Your day
 
+For the person handling drafts and invoices during the day.
+
 Each situation says what you see, what you do and what happens next.
 
 ## 1. You start a shift

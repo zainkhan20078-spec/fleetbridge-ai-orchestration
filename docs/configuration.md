@@ -1,5 +1,7 @@
 # Configuration
 
+For whoever installs Liveryline and needs to know what a setting does.
+
 Configuration is by environment variable. `.env.example` lists them; copy it to `.env`. An empty value means the default.
 
 `npm run dev` reads the `.env` files Next.js reads. `npm run db:migrate` reads `.env.local` then `.env`. `npm start` reads `.env.production.local`, `.env.local`, `.env.production` and `.env`. In those two, a variable already set in the shell wins. `npm run demo` blanks the credentials and secrets so that your real ones are not used.

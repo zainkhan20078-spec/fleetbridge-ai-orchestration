@@ -1,0 +1,9 @@
+<!-- 1200 wide. The coachline runs across and real UI stands below or in front of it. -->
+<style>
+  body { background: var(--color-coach); }
+  .coachline { top: {{line}}px; }
+  /* The sidebar's list is the ground itself, so it casts nothing. */
+  .bare .ui { box-shadow: none; }
+</style>
+<div class="coachline across"></div>
+{{pieces}}

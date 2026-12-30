@@ -1,5 +1,7 @@
 # Deployment
 
+For whoever runs Liveryline on a server.
+
 - [What you need](#what-you-need)
 - [Required secrets](#required-secrets)
 - [Database and migrations](#database-and-migrations)
@@ -11,7 +13,7 @@
 - [Upgrading from 0.1.0](#upgrading-from-010)
 - [Checklist](#checklist)
 
-Read the [known limits](../README.md#known-limits) first. The Claude, Google and Slack calls have been tested against strict stand-ins, not live accounts, so try each with a test account before relying on it. CI runs the Docker setup on Linux. The production server (`npm start`) has been checked: it refuses to run without the secrets, and it rejects forged sessions, writes from another origin, unsigned webhooks and duplicate deliveries.
+Read the [known limits](architecture.md#limits) first. The Claude, Google and Slack calls have been tested against strict stand-ins, not live accounts, so try each with a test account before relying on it. CI runs the Docker setup on Linux. The production server (`npm start`) has been checked: it refuses to run without the secrets, and it rejects forged sessions, writes from another origin, unsigned webhooks and duplicate deliveries.
 
 ## What you need
 
@@ -119,7 +121,7 @@ Follow [connecting real accounts](connections.md): the keys, the Google delegati
 
 1. Back up the database.
 2. Set the [required secrets](#required-secrets). 0.1.0 had no login.
-3. Run `npm run db:migrate`. It accepts tables that were created with `drizzle-kit push`.
+3. Run `npm run db:migrate`. It accepts tables that were created with `drizzle-kit push`, and renames the stored workflows `A`, `B` and `C` to `booking-letter`, `invoice-reminder` and `daily-audit`.
 4. Drafts written before the upgrade are not in **Waiting**: they are marked as not needing review. To review them in the console:
 
    ```sql

@@ -1,0 +1,51 @@
+<!--
+  1200 x 496. Three lines (booking, invoice, shift) centred on y = 112, 248 and 384.
+  Stations they share are one tall board; the rest are one board per line.
+-->
+<style>
+  body { background: var(--color-page); }
+  [data-theme="dark"] body { background: var(--color-ink); color: #fff; }
+  .coachline.across { left: 0; right: auto; }
+  .board {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 0 8px;
+    background: #fff;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    color: var(--color-ink);
+    text-align: center;
+  }
+  h2 { font-size: 20px; line-height: 24px; }
+  p { margin-top: 8px; font-size: 16px; line-height: 20px; color: var(--color-slate); text-wrap: balance; }
+  .row { height: 112px; }
+  .all { top: 56px; height: 384px; }
+  .name { position: absolute; left: 40px; font-size: 20px; font-weight: 800; line-height: 24px; }
+  .you { background: var(--color-coach); border-color: var(--color-coach); color: #fff; }
+  [data-theme="dark"] .you { background: var(--color-good); border-color: var(--color-good); }
+  .you p { color: #fff; }
+</style>
+<div class="coachline across" style="top: 106px; width: 1100px"></div>
+<div class="coachline across" style="top: 242px; width: 1100px"></div>
+<div class="coachline across" style="top: 378px; width: 940px"></div>
+<span class="name" style="top: 72px">Booking</span>
+<span class="name" style="top: 208px">Invoice</span>
+<span class="name" style="top: 344px">Shift</span>
+
+<div class="board all" style="left: 144px; width: 128px"><h2>Webhook</h2><p>signature checked</p></div>
+<div class="board all" style="left: 304px; width: 128px"><h2>Postgres</h2><p>each event stored once, then checked</p></div>
+
+<div class="board row" style="left: 464px; top: 56px; width: 168px"><h2>Price table</h2><p>fare worked out in code</p></div>
+<div class="board row" style="left: 464px; top: 192px; width: 168px"><h2>Invoices</h2><p>over 30 days past due?</p></div>
+<div class="board row" style="left: 464px; top: 328px; width: 168px"><h2>Shifts</h2><p>kept for the daily audit</p></div>
+
+<div class="board all" style="left: 664px; width: 128px"><h2>Claude</h2><p>writes; a template if it cannot</p></div>
+
+<div class="board row" style="left: 824px; top: 56px; width: 176px"><h2>Gmail draft</h2><p>never sent by the app</p></div>
+<div class="board row" style="left: 824px; top: 192px; width: 176px"><h2>Gmail draft</h2><p>and a Slack alert</p></div>
+<div class="board row" style="left: 824px; top: 328px; width: 176px"><h2>Daily audit</h2><p>a Sheets row and a Slack summary</p></div>
+
+<div class="board you" style="left: 1032px; top: 56px; width: 128px; height: 248px"><h2>You decide</h2><p>approve or reject in the console</p></div>

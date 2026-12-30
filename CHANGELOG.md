@@ -39,6 +39,7 @@ The project is renamed from FleetBridge to Liveryline. The repository keeps its 
 
 ### Changed
 
+- **Breaking** for API readers: workflows are named `booking-letter`, `invoice-reminder` and `daily-audit`, in place of `A`, `B` and `C` in `module` and `module-a` and `module-b` in `routed` and `routing`. Run `npm run db:migrate`, which renames the stored values.
 - The default model is `claude-sonnet-5-6`, with structured outputs. `CLAUDE_MAX_TOKENS` is a ceiling on each request, thinking included, with a default of 16000.
 - The letter and the template share one arrival sentence, and final reminders ask for payment within five business days.
 - The link to Gmail is **Open Gmail drafts**.

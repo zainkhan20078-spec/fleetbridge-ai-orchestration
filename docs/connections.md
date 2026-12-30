@@ -1,5 +1,7 @@
 # Connecting real accounts
 
+For the person who connects Claude, Google and Slack, with a developer's help if wanted.
+
 Set up with test accounts first: a test mailbox, a copy of the sheet and a private Slack channel. Then check them with one command.
 
 **Keys and webhook addresses go only in the `.env` file on the computer that runs Liveryline. Never paste them into a chat, an email, a screenshot or GitHub.** If one leaks, delete it where you made it and make a new one.
@@ -37,7 +39,7 @@ You need to be, or have help from, a Workspace super administrator. Source: [Goo
    `https://www.googleapis.com/auth/gmail.compose,https://www.googleapis.com/auth/spreadsheets`
    A change usually takes minutes and can take up to 24 hours.
 8. Put the test mailbox's address in `GOOGLE_IMPERSONATED_USER`. Drafts appear there.
-9. Signed in as that mailbox, make a Google Sheet (not an uploaded Excel file). Name a tab `Daily Dispatch Audit`. In row 1, type the column names listed as `AUDIT_SHEET_COLUMNS` in [module-c.ts](../src/lib/workflows/module-c.ts), one per column.
+9. Signed in as that mailbox, make a Google Sheet (not an uploaded Excel file). Name a tab `Daily Dispatch Audit`. In row 1, type the column names listed as `AUDIT_SHEET_COLUMNS` in [sheet.ts](../src/lib/audit/sheet.ts), one per column.
 10. Put the sheet's address, or the part between `/d/` and `/edit`, in `GOOGLE_SHEET_ID`. If someone else owns the sheet, share it with the mailbox as **Editor**.
 
 The `gmail.compose` scope [also allows sending](https://developers.google.com/workspace/gmail/api/auth/scopes). Liveryline has no send call, but anyone holding the key could send, so guard it.
@@ -64,7 +66,7 @@ The command reads the same `.env` files as `npm run dev`. To read those of `npm 
 
 **"Open Gmail drafts"** opens the Drafts folder of the mailbox, newest first. Gmail publishes no link to a single draft. Your browser must be signed in to that mailbox.
 
-## Practise with pretend accounts
+## Practice with pretend accounts
 
 `npm run sandbox` runs the whole app against local stand-ins for Claude, Gmail, Sheets and Slack, with throwaway keys made at each start. It needs no accounts, reads no `.env` file and sends nothing outside your computer.
 

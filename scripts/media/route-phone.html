@@ -1,0 +1,31 @@
+<!-- 390 x 620, shown at about its own size on a phone. The route runs downwards. -->
+<style>
+  body { background: var(--color-page); }
+  [data-theme="dark"] body { background: var(--color-ink); }
+  .coachline { left: 189px; }
+  ol { position: absolute; inset: 28px 0; display: flex; flex-direction: column; align-items: center; gap: 24px; list-style: none; }
+  li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 278px;
+    height: 112px;
+    background: #fff;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+  }
+  h2 { font-size: 28px; line-height: 32px; }
+  p { margin-top: 8px; font-size: 16px; line-height: 24px; color: var(--color-slate); }
+  li:last-child { width: 326px; height: 156px; background: var(--color-coach); border-color: var(--color-coach); color: #fff; }
+  [data-theme="dark"] li:last-child { background: var(--color-good); border-color: var(--color-good); }
+  li:last-child h2 { font-size: 44px; line-height: 48px; }
+  li:last-child p { color: #fff; }
+</style>
+<div class="coachline down"></div>
+<ol>
+  <li><h2>Booking arrives</h2><p>From dispatch software</p></li>
+  <li><h2>Fare is worked out</h2><p>By your rate rules</p></li>
+  <li><h2>Letter is drafted</h2><p>Claude writes it</p></li>
+  <li><h2>You decide</h2><p>Approve or reject. You send.</p></li>
+</ol>

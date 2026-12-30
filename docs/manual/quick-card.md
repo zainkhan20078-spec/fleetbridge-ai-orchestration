@@ -1,5 +1,7 @@
 # Quick card
 
+For the desk: one page to print and pin up.
+
 ## Every draft
 
 1. Read the whole letter.

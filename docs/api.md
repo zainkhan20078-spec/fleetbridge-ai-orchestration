@@ -1,5 +1,7 @@
 # API
 
+For developers who call Liveryline or send it events.
+
 - [Access](#access)
 - [Signing a webhook](#signing-a-webhook)
 - [Redelivery rules](#redelivery-rules)
@@ -93,7 +95,7 @@ The body is a JSON object with a type and the fields, either flat or nested unde
 
 Both answer 202 when no booking or invoice has the reference, with `routed` set to `no-match`. Redelivery and replay are safe: an older event does not overwrite figures from one received later.
 
-PascalCase names such as `PassengerName` and `PickupAddress` are also accepted; [events.ts](../src/lib/events.ts) lists them all. The limit is 512 KB.
+PascalCase names such as `PassengerName` and `PickupAddress` are also accepted; [normalize.ts](../src/lib/events/normalize.ts) lists them all. The limit is 512 KB.
 
 Response 202 to the signed example above, on a server with no secret set (`signature` is `verified` when one is):
 
@@ -306,7 +308,7 @@ Response 200:
       "metadata": {
         "model": "deterministic-composer",
         "total": 135.6,
-        "module": "A",
+        "module": "booking-letter",
         "retries": 0,
         "quotable": true,
         "guardrail": "match",
@@ -367,7 +369,7 @@ Response 200:
     "metadata": {
       "model": "deterministic-composer",
       "total": 135.6,
-      "module": "A",
+      "module": "booking-letter",
       "retries": 0,
       "quotable": true,
       "guardrail": "match",
@@ -482,7 +484,7 @@ Response 202:
 
 ### GET /api/runs
 
-Query: `module` (`A`, `B`, `C`), `status` (`running`, `succeeded`, `failed`, `skipped`), `limit` (default 40).
+Query: `module` (`booking-letter`, `invoice-reminder`, `daily-audit`), `status` (`running`, `succeeded`, `failed`, `skipped`), `limit` (default 40).
 
 Response 200:
 
@@ -493,7 +495,7 @@ Response 200:
   "runs": [
     {
       "id": "5aa1644c-921e-48e9-9f68-9af6110f9f03",
-      "module": "C",
+      "module": "daily-audit",
       "trigger": "cron",
       "eventId": null,
       "status": "succeeded",
@@ -784,7 +786,7 @@ Response 202:
   "eventType": "Quote.Requested",
   "transport": "native",
   "signature": "simulated",
-  "routed": "module-a",
+  "routed": "booking-letter",
   "summary": "Letter drafted for Mr. Marcus Whitcombe: $135.60, fare matches",
   "scenario": "quote-sedan",
   "scenarioLabel": "Quote: Executive Sedan, LAS arrival"
