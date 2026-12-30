@@ -5,6 +5,8 @@ export type Route = {
   airportInvolved: boolean;
   convention: boolean;
   unknown: string[];
+  /** Both ends are the airport, which no transfer rate describes. */
+  airportBothEnds: boolean;
   area: Area | undefined;
   /** Two areas with no known distance between them. */
   apart: Area[] | null;
@@ -24,6 +26,7 @@ export const resolveRoute = (pickup: string, dropoff: string): Route => {
     airportInvolved,
     convention,
     unknown,
+    airportBothEnds: ends.every((end) => end.airport),
     // The farther end, so that a route costs the same in both directions.
     area: convention && areas.includes(CONVENTION) ? CONVENTION : [...areas].sort((a, b) => b.miles - a.miles)[0],
     // Catalogued miles are from the airport, so they say nothing about two other areas.

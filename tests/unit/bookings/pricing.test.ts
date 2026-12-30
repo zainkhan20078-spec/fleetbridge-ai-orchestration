@@ -108,3 +108,19 @@ it("names no calculated fare for a vehicle it has no rate for", () => {
   expect(breakdown.reviewReasons.join(" ")).not.toContain("$");
   expect(breakdown.promptBlock).not.toContain("$");
 });
+
+describe("the airport at both ends", () => {
+  const AIRPORT = "Harry Reid International Airport, Terminal 1";
+
+  it.each(["LAS", "Harry Reid International Airport, Terminal 3"])("withholds the fare to %s", (dropoff) => {
+    const result = transfer({ pickupLocation: AIRPORT, dropoffLocation: dropoff, quotedFare: 135.6 });
+    expect(result).toMatchObject({ quotable: false, guardrail: "review", lines: [], total: 0 });
+    expect(result.reviewReasons).toEqual(["Pickup and drop-off are both the airport. Check the trip with the customer."]);
+    expect(result.promptBlock).not.toContain("$");
+  });
+
+  it("still prices hourly hire, which is billed by time", () => {
+    const result = transfer({ pickupLocation: AIRPORT, dropoffLocation: "LAS", tripType: "hourly 4 hour" });
+    expect(result).toMatchObject({ mode: "hourly", quotable: true });
+  });
+});

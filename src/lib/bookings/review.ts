@@ -30,6 +30,7 @@ export const vehicleIssues = (
 /** Why the trip cannot be priced. */
 export const routeIssues = (trip: Trip): string[] => {
   if (trip.priceable) return [];
+  if (trip.airportBothEnds) return ["Pickup and drop-off are both the airport. Check the trip with the customer."];
   if (trip.unknown.length > 0) {
     return trip.unknown.map(
       (address) => `The console does not know "${address}", so it cannot price this trip. Set the fare yourself.`,

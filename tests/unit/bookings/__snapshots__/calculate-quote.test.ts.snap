@@ -456,42 +456,23 @@ exports[`calculateQuote > airport to airport 1`] = `
   "durationMinutes": 0,
   "currency": "USD",
   "routeResolved": true,
-  "lines": [
-    {
-      "label": "Airport flat rate (Executive Sedan)",
-      "detail": "undefined; approximately 0 statute miles / 0 minutes.",
-      "amount": 95
-    },
-    {
-      "label": "LAS airport fee",
-      "amount": 12,
-      "detail": "Airport access and terminal holding."
-    },
-    {
-      "label": "Fuel surcharge",
-      "amount": 6,
-      "detail": "Fixed per-trip surcharge."
-    },
-    {
-      "label": "Gratuity (20%)",
-      "amount": 22.6,
-      "detail": "Itemized chauffeur gratuity."
-    }
-  ],
-  "subtotal": 113,
-  "gratuity": 22.6,
-  "total": 135.6,
+  "lines": [],
+  "subtotal": 0,
+  "gratuity": 0,
+  "total": 0,
   "fareSource": "limo_anywhere",
   "dispatchFare": 135.6,
-  "variance": 0,
-  "variancePct": 0,
-  "guardrail": "match",
-  "quotable": true,
-  "reviewReasons": [],
-  "reviewReason": null,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "Pickup and drop-off are both the airport. Check the trip with the customer."
+  ],
+  "reviewReason": "Pickup and drop-off are both the airport. Check the trip with the customer.",
   "vehicleConfirmed": true,
   "unmatchedVehicle": null,
-  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → LAS (0 miles, 0 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <dispatch_fare>$135.60</dispatch_fare>\\n  <variance>$0.00</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <review_required>Pickup and drop-off are both the airport. Check the trip with the customer.</review_required>\\n  <rule>Do not state any amount; dispatch will write with the fare. Name the vehicle class above.</rule>\\n</fare_calculation>"
 }"
 `;
 

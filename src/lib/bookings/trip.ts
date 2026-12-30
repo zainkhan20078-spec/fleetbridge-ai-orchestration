@@ -15,7 +15,7 @@ export const readTrip = (pickup: string, dropoff: string, tripType: string): Tri
   const route = resolveRoute(pickup, dropoff);
   const hourly = /hour|disposal|as.?directed/.test(tripType.toLowerCase());
   // Hourly hire is billed by time, so it needs no distance.
-  const priceable = hourly || (route.unknown.length === 0 && !route.apart);
+  const priceable = hourly || (route.unknown.length === 0 && !route.apart && !route.airportBothEnds);
   // Miles are only known from the airport and on the published convention run.
   const measured =
     !hourly &&
