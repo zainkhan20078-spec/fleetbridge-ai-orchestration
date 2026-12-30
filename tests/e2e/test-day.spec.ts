@@ -209,7 +209,7 @@ async function approve(page: Page, q: string) {
   await expect(page.getByRole("status", { name: "Decision" })).toContainText("Approved");
 }
 
-test("approved letters overtaken by payments are listed and say not to send", async ({ page, request }, info) => {
+test("approved letters overtaken by payments are listed and say not to send", async ({ page, request, isMobile }, info) => {
   const paid = unique(info);
   const part = `${paid}part`;
   for (const id of [paid, part]) {
@@ -221,6 +221,9 @@ test("approved letters overtaken by payments are listed and say not to send", as
 
   await page.goto("/");
   const panel = page.getByRole("region", { name: "Already approved, now out of date" });
+  const board = page.getByRole("region", { name: /waiting for you|your decision/ });
+  const above = (await panel.boundingBox())!.y < (await board.boundingBox())!.y;
+  expect(above, "above the drafts only on a phone").toBe(isMobile);
   await expect(panel.getByRole("listitem").filter({ hasText: `Account ${part}` })).toContainText("Balance changed");
   const line = panel.getByRole("listitem").filter({ has: page.getByText(`Account ${paid}`, { exact: true }) });
   await expect(line).toContainText("Invoice paid");

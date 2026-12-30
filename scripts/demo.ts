@@ -22,7 +22,8 @@ const BLANKED = [
 ];
 
 async function main(): Promise<void> {
-  const database = await startDemoDatabase(process.env.DEMO_DATA_DIR || undefined);
+  // A fixed database port lets the browser tests store a run; otherwise any free one.
+  const database = await startDemoDatabase(process.env.DEMO_DATA_DIR || undefined, Number(process.env.DEMO_DB_PORT) || 0);
   const port = process.env.PORT || "3000";
 
   const env: NodeJS.ProcessEnv = {

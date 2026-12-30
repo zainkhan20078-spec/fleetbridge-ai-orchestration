@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
+import { ConnectionAlert } from "@/components/connection-alert";
 import { EventSimulator } from "@/components/event-simulator";
 import { EventsTable } from "@/components/events-table";
 import { FOLLOW_UPS } from "@/components/labels";
@@ -10,24 +11,59 @@ import { Empty, FigureStrip, PageHeader, Panel, StatusPill } from "@/components/
 import { SECURITY_CONFIG } from "@/lib/config";
 import { DEMO_SCENARIOS } from "@/lib/demo";
 import { formatUsd } from "@/lib/pricing";
-import { getDashboardMetrics, getFollowUps, listArtifacts, listEvents, listInvoices } from "@/lib/queries";
+import {
+  getConnectionProblems,
+  getDashboardMetrics,
+  getFollowUps,
+  listArtifacts,
+  listEvents,
+  listInvoices,
+} from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview" };
 
+function FollowUps({ items, id }: { items: Awaited<ReturnType<typeof getFollowUps>>; id: string }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="rounded-md bg-lamp-wash p-5 text-lamp-ink">
+      <h2 id={id} className="text-lg font-bold">
+        Already approved, now out of date
+      </h2>
+      <ul className="mt-2 divide-y divide-lamp/40">
+        {items.map((item) => (
+          <li key={item.artifactId} className="flex flex-wrap items-center gap-x-4">
+            <span className="min-w-0 break-words font-bold">{item.name}</span>
+            <span>{FOLLOW_UPS[item.reason]}</span>
+            <Link
+              href={`/outbox?artifact=${item.artifactId}`}
+              aria-label={`Open letter for ${item.name}`}
+              className="link ml-auto inline-flex min-h-11 items-center"
+            >
+              Open letter
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default async function OverviewPage() {
-  const [metrics, events, oldest, invoices, followUps] = await Promise.all([
+  const [metrics, events, oldest, invoices, followUps, problems] = await Promise.all([
     getDashboardMetrics(),
     listEvents({ limit: 8 }),
     listArtifacts({ reviewStatus: "pending", order: "oldest", limit: 3 }),
     listInvoices(),
     getFollowUps(),
+    getConnectionProblems(),
   ]);
 
   const overdue = invoices
     .filter((invoice) => invoice.daysPastDue > 0 && Number(invoice.balanceDue) > 0 && invoice.status !== "resolved")
     .slice(0, 5);
   const waiting = metrics.pendingReview;
+  const needsAttention = problems.length > 0 || followUps.length > 0;
 
   return (
     <div className="space-y-6">
@@ -41,6 +77,14 @@ export default async function OverviewPage() {
           </>
         }
       />
+
+      {/* Printed twice so that reading order matches what is seen; only one copy is ever displayed. */}
+      {needsAttention ? (
+        <div className="space-y-6 sm:hidden">
+          <ConnectionAlert problems={problems} id="connection-heading-small" />
+          <FollowUps items={followUps} id="follow-heading-small" />
+        </div>
+      ) : null}
 
       <section aria-labelledby="board-heading" className="rounded-md bg-coach p-6 text-white sm:p-7">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -68,27 +112,11 @@ export default async function OverviewPage() {
         )}
       </section>
 
-      {followUps.length > 0 ? (
-        <section aria-labelledby="follow-heading" className="rounded-md bg-lamp-wash p-5 text-lamp-ink">
-          <h2 id="follow-heading" className="text-lg font-bold">
-            Already approved, now out of date
-          </h2>
-          <ul className="mt-2 divide-y divide-lamp/40">
-            {followUps.map((item) => (
-              <li key={item.artifactId} className="flex flex-wrap items-center gap-x-4">
-                <span className="min-w-0 break-words font-bold">{item.name}</span>
-                <span>{FOLLOW_UPS[item.reason]}</span>
-                <Link
-                  href={`/outbox?artifact=${item.artifactId}`}
-                  aria-label={`Open letter for ${item.name}`}
-                  className="link ml-auto inline-flex min-h-11 items-center"
-                >
-                  Open letter
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {needsAttention ? (
+        <div className="space-y-6 max-sm:hidden">
+          <ConnectionAlert problems={problems} id="connection-heading" />
+          <FollowUps items={followUps} id="follow-heading" />
+        </div>
       ) : null}
 
       <FigureStrip

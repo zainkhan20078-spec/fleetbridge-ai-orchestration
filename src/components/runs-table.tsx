@@ -7,6 +7,8 @@ import type { RunRow } from "@/lib/queries";
 export function writer(mode: string): string {
   if (mode === "live") return "Claude";
   if (mode === "degraded") return "Template, Claude failed";
+  if (mode === "template") return "Template";
+  if (mode === "none") return "Nothing written";
   return "Simulated";
 }
 

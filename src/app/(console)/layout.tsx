@@ -5,14 +5,15 @@ import { SidebarNav } from "@/components/nav";
 import { describeDraft } from "@/components/name-board";
 import { SignOutButton } from "@/components/sign-out-button";
 import { BRAND, INTEGRATION_STATUS, SECURITY_CONFIG } from "@/lib/config";
-import { countArtifacts, listArtifacts } from "@/lib/queries";
+import { countArtifacts, getConnectionProblems, listArtifacts } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
-  const [{ pendingReview }, waiting] = await Promise.all([
+  const [{ pendingReview }, waiting, problems] = await Promise.all([
     countArtifacts(),
     listArtifacts({ reviewStatus: "pending", order: "oldest", limit: 50 }),
+    getConnectionProblems(),
   ]);
   const drafts = waiting.map((draft) => {
     const { name, purpose } = describeDraft(draft);
@@ -32,6 +33,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
         operator={BRAND.name}
         integrations={INTEGRATION_STATUS}
         pendingReview={pendingReview}
+        problems={problems.map((problem) => problem.service)}
         tools={<CommandMenu drafts={drafts} sample={SECURITY_CONFIG.simulatorEnabled} />}
         footer={SECURITY_CONFIG.consolePassword ? <SignOutButton /> : null}
       />

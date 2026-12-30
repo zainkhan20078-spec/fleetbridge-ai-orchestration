@@ -32,6 +32,7 @@ export function SidebarNav({
   operator,
   integrations,
   pendingReview,
+  problems = [],
   tools,
   footer,
 }: {
@@ -39,6 +40,8 @@ export function SidebarNav({
   operator: string;
   integrations: IntegrationFlags;
   pendingReview: number;
+  /** Connections whose last call failed. */
+  problems?: string[];
   tools?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -105,11 +108,13 @@ export function SidebarNav({
         </nav>
 
         <dl className="mt-auto space-y-1.5 px-3 pt-4 text-sm">
-          {connections.map((item) => (
+          {connections.map((item) => ({ ...item, broken: problems.some((service) => service.split(",")[0] === item.label) })).map((item) => (
             <div key={item.label} className="flex justify-between gap-3">
               <dt className="text-coach-mist">{item.label}</dt>
-              <dd className={item.live ? "font-bold text-white" : "text-coach-mist"}>
-                {item.label === "Signed webhooks" ? (item.live ? "On" : "Off") : item.live ? "Live" : "Simulated"}
+              <dd className={item.broken ? "font-bold text-lamp" : item.live ? "font-bold text-white" : "text-coach-mist"}>
+                {item.label === "Signed webhooks"
+                  ? item.live ? "On" : "Off"
+                  : item.broken ? "Problem" : item.live ? "Live" : "Simulated"}
               </dd>
             </div>
           ))}

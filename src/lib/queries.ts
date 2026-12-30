@@ -18,9 +18,10 @@ import {
   workflowRuns,
 } from "@/db/schema";
 import { ensureSeeded } from "@/lib/bootstrap";
-import { INTEGRATION_STATUS, WORKFLOW_CONFIG } from "@/lib/config";
+import { INTEGRATION_STATUS, SLACK_CONFIG, WORKFLOW_CONFIG } from "@/lib/config";
 import { canRedraft, isOutdated, isReminderFor } from "@/lib/invoices";
 import { EARLIER_CANCELLATION } from "@/lib/trips";
+import type { Connections, Service } from "@/lib/workflows/shared";
 
 export type EventRow = typeof webhookEvents.$inferSelect;
 export type RunRow = typeof workflowRuns.$inferSelect;
@@ -523,4 +524,35 @@ export async function listCommunications(limit = 12): Promise<Array<typeof commu
     .from(communicationLogs)
     .orderBy(desc(communicationLogs.receivedAt))
     .limit(limit);
+}
+
+export type ConnectionProblem = { service: Service; advice: string; since: Date; runId: string };
+
+const SERVICES: Service[] = ["Claude", "Gmail", "Google Sheets", "Slack, invoice alerts", "Slack, daily audit"];
+const SLACK_USES: Service[] = ["Slack, invoice alerts", "Slack, daily audit"];
+
+/** Services whose latest call in the last day failed. The next call that works clears one. */
+export async function getConnectionProblems(): Promise<ConnectionProblem[]> {
+  await ensureSeeded();
+  const runs = await db
+    .select({
+      id: workflowRuns.id,
+      finishedAt: workflowRuns.finishedAt,
+      connections: sql<Connections>`${workflowRuns.output}->'connections'`,
+    })
+    .from(workflowRuns)
+    .where(and(gte(workflowRuns.startedAt, since24h()), sql`${workflowRuns.output}->'connections' <> '{}'::jsonb`))
+    .orderBy(desc(workflowRuns.finishedAt));
+
+  // With one webhook for both, a post that works proves it for both.
+  const shared = Boolean(SLACK_CONFIG.arWebhookUrl) && SLACK_CONFIG.arWebhookUrl === SLACK_CONFIG.dispatchWebhookUrl;
+
+  return SERVICES.flatMap((service) => {
+    const proof = shared && SLACK_USES.includes(service) ? SLACK_USES : [service];
+    const worked = runs.findIndex((run) => proof.some((name) => run.connections[name] === null));
+    const failures = runs.slice(0, worked === -1 ? runs.length : worked).filter((run) => run.connections[service]);
+    if (failures.length === 0) return [];
+    const [latest] = failures;
+    return [{ service, advice: latest.connections[service]!, since: failures.at(-1)!.finishedAt!, runId: latest.id }];
+  });
 }
