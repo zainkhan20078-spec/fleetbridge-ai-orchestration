@@ -20,6 +20,8 @@ Liveryline was previously called FleetBridge. The repository keeps its old addre
 
 [Watch the same recording as MP4](docs/media/hero.mp4).
 
+**Manual** for owners and office staff: [download the PDF](docs/manual/Liveryline-Manual.pdf) or [read it here](docs/manual/README.md).
+
 ## Try it
 
 You need git and Node.js 22 or newer. You do not need a database or any API key.
@@ -39,6 +41,8 @@ Open <http://localhost:3000>. Then:
 Everything in the demo is sample data, and every delivery is simulated: nothing is sent to Claude, Gmail, Google Sheets or Slack. The data lives in an in-process database and disappears when you stop the demo.
 
 The demo has no password and Next.js listens on all network interfaces. To keep it on your own computer, run `npm --prefix liveryline run demo -- -H 127.0.0.1`.
+
+To try it as it behaves with real accounts, run `npm --prefix liveryline run sandbox`. Claude, Gmail, Google Sheets and Slack are replaced by stand-ins on your own computer; see [practising with pretend accounts](docs/connections.md#practise-with-pretend-accounts).
 
 ## How it works
 
@@ -119,11 +123,13 @@ npm run db:migrate
 npm run dev
 ```
 
+To connect Claude, Google and Slack, follow [connecting real accounts](docs/connections.md), then run `npm run check:connections`. It writes nothing unless you add `-- --send`.
+
 In development the console is open unless you set `CONSOLE_PASSWORD`, and sample operations data is loaded unless you set `SEED_DEMO_DATA=false`. Do not point a development server with sample data at a database you care about. For production, follow the [deployment guide](docs/deployment.md).
 
 ## Docker
 
-`Dockerfile` and `compose.yaml` are included but have not been run. Set `POSTGRES_PASSWORD` and `CONSOLE_PASSWORD` in `.env`, then:
+`Dockerfile` and `compose.yaml` run the app with its database. CI builds and checks them on Linux with [docker-smoke.sh](scripts/docker-smoke.sh). Set `POSTGRES_PASSWORD` and `CONSOLE_PASSWORD` in `.env`, then:
 
 ```bash
 docker compose up --build
@@ -153,20 +159,19 @@ src/db/           Drizzle schema and connection
 src/lib/          Pipeline, pricing, workflows, Claude and delivery adapters
 src/proxy.ts      Access rules
 drizzle/          Database migrations
-scripts/          Demo, migration, start and media capture
+scripts/          Demo, sandbox, connection check, migration, start, media and manual
 tests/            Unit, integration and browser tests
 docs/             Guides and decision records
 ```
 
 ## Known limits
 
-- Live Claude, Gmail, Google Sheets and Slack calls have not been tested. Only simulated mode has.
-- The Docker files have not been run.
+- Claude, Gmail, Google Sheets and Slack have not been tested with real accounts, only in simulated mode and against local stand-ins that follow their published rules.
 - There is one shared password and no user accounts, so a decision cannot be attributed to a person.
 - Approving records a decision. You send the email from Gmail, and a rejected draft stays in Gmail until you delete it.
 - Letters state the calculated fare, not dispatch's quoted fare. A difference over 5% is flagged.
 - It is built around one operator in Las Vegas, with US dollars and a short built-in list of local areas for distances.
-- Payments are not read from anywhere. You mark an invoice as paid by hand.
+- A payment is known only if your booking system sends `Invoice.Paid`. Otherwise you mark the invoice as paid by hand.
 
 The [architecture notes](docs/architecture.md#limits) list the rest.
 

@@ -19,25 +19,46 @@ export async function startDemo(port: number): Promise<DemoServer> {
   if (await answers(url)) throw new Error(`Something is already running on ${url}.`);
 
   const password = randomBytes(12).toString("base64url");
+  const child = launch(["scripts/demo.ts", "-H", "127.0.0.1"], {
+    PORT: String(port),
+    CONSOLE_PASSWORD: password,
+    SESSION_SECRET: randomBytes(32).toString("base64url"),
+    // A saved or unseeded demo database would change what is recorded.
+    DEMO_DATA_DIR: "",
+    SEED_DEMO_DATA: "true",
+  });
+  await ready(child, url);
+  return { url, password, stop: child.stop };
+}
+
+/** The app with pretend accounts, for the pictures that need a connected service to fail. */
+export async function startSandbox(port: number, pagePort: number): Promise<DemoServer & { pretend: string }> {
+  const url = `http://127.0.0.1:${port}`;
+  if (await answers(url)) throw new Error(`Something is already running on ${url}.`);
+  const child = launch(["scripts/sandbox.ts"], { PORT: String(port), SANDBOX_PORT: String(pagePort), DEMO_DATA_DIR: "" });
+  await ready(child, url);
+  const password = /Console password: (\S+)/.exec(child.log())?.[1];
+  if (!password) {
+    child.stop();
+    throw new Error(`The sandbox printed no password.\n${child.log()}`);
+  }
+  return { url, password, stop: child.stop, pretend: `http://127.0.0.1:${pagePort}` };
+}
+
+type Child = { log: () => string; exited: () => boolean; stop: () => void };
+
+function launch(args: string[], env: Record<string, string>): Child {
   const windows = process.platform === "win32";
-  const child = spawn(process.execPath, ["--import", "tsx", "scripts/demo.ts", "-H", "127.0.0.1"], {
+  const child = spawn(process.execPath, ["--import", "tsx", ...args], {
     cwd: path.resolve(__dirname, "../.."),
-    env: {
-      ...process.env,
-      PORT: String(port),
-      CONSOLE_PASSWORD: password,
-      SESSION_SECRET: randomBytes(32).toString("base64url"),
-      // A saved or unseeded demo database would change what is recorded.
-      DEMO_DATA_DIR: "",
-      SEED_DEMO_DATA: "true",
-    },
+    env: { ...process.env, ...env },
     detached: !windows,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
   let log = "";
   const collect = (chunk: Buffer) => {
-    log = (log + chunk.toString()).slice(-4000);
+    log = (log + chunk.toString()).slice(-8000);
   };
   child.stdout.on("data", collect);
   child.stderr.on("data", collect);
@@ -48,13 +69,16 @@ export async function startDemo(port: number): Promise<DemoServer> {
     else process.kill(-child.pid, "SIGKILL");
   };
 
+  return { log: () => log, exited: () => child.exitCode !== null, stop };
+}
+
+async function ready(child: Child, url: string): Promise<void> {
   const deadline = Date.now() + 180_000;
   while (!(await answers(url))) {
-    if (child.exitCode !== null || Date.now() > deadline) {
-      stop();
-      throw new Error(`The demo did not start.\n${log}`);
+    if (child.exited() || Date.now() > deadline) {
+      child.stop();
+      throw new Error(`The server did not start.\n${child.log()}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  return { url, password, stop };
 }

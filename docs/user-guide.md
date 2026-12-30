@@ -47,6 +47,8 @@ A card says **Check the fare** or **Check before you approve** when its draft ne
 
 ![Overview](media/overview.png)
 
+An amber panel headed **A connection needs attention** appears when the last call to Claude, Gmail, Google Sheets or Slack in the past 24 hours failed. Each line names the service, says what to do and since when, with **Open run**. Slack has a line for **invoice alerts** and one for the **daily audit**, because each can have its own webhook. The service reads **Problem** in the sidebar. Both clear at the next call that works.
+
 An amber panel headed **Already approved, now out of date** appears under the green area when something has happened since you approved a letter. Each line says **Trip cancelled**, **Invoice paid** or **Balance changed**, with **Open letter**. The same label is on the row under **Drafts > Approved**. A cancelled trip stays listed until its pickup time has passed; the other two are listed for letters approved in the last 7 days. The panel is hidden when there is nothing to list.
 
 The buttons at the top right are **Check overdue invoices** and **Run daily audit**.
@@ -62,7 +64,7 @@ Use this to check each letter before it goes to a customer.
 
 1. Choose **Drafts**. The **Waiting** tab opens when something is waiting.
 2. Choose a draft in the list. **Waiting** lists the oldest first; the other tabs list the newest first. Each booking draft is marked **Quote** or **Booking request**, and one that needs a look is marked in amber. The letter shows **To**, **Subject** and the message.
-3. Under **Your decision**, read the checks. **Fare matches**, in a plain box, means the dispatch fare is within 5% of the calculated fare and nothing was flagged. An amber box lists one problem per line. It is headed **Check the fare** when only the fare is in question, and **Check before you approve** otherwise. Notes for information, such as the terms of a corporate account, are written below it and need no action.
+3. Under **Your decision**, read the checks. **Fare matches**, in a plain box, means the dispatch fare is within 5% of the calculated fare and nothing was flagged. An amber box lists one problem per line. It is headed **Check the fare** when only the fare is in question, and **Check before you approve** otherwise. Notes for information, such as the terms of a corporate account, are written below it and need no action. Anything further the writer noticed is listed under **Claude also noted**, in plain text; it does not mark the draft.
 4. To approve, add a **Note** if you want one and choose **Approve draft**.
 5. To reject, write what needs to change in **Note**, then choose **Reject draft**.
 
@@ -76,7 +78,7 @@ The console knows the Las Vegas valley. For an address outside it, or one it doe
 
 The panel changes to **Approved** or **Rejected** with the time and your note, and the draft moves to that tab.
 
-Approving records your decision. It does not send the email. Open the draft in Gmail and send it from there; **Open in Gmail** appears when the draft really is in a mailbox. A rejected draft stays in Gmail until you delete it. The console cannot edit a draft, so change the text in Gmail.
+Approving records your decision. It does not send the email. Open the draft in Gmail and send it from there; **Open Gmail drafts** appears when the draft really is in a mailbox. A rejected draft stays in Gmail until you delete it. The console cannot edit a draft, so change the text in Gmail.
 
 A letter with a fare states the one the console calculated. If dispatch quoted a different figure, settle which is right before you send.
 

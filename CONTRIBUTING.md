@@ -37,6 +37,15 @@ Stop a running demo or dev server before the browser tests and the build.
 - Update the documentation and [CHANGELOG.md](CHANGELOG.md) with the change.
 - Never commit secrets or real customer data.
 
+## Commit messages
+
+```
+type(area): what changed, in the imperative
+```
+
+`type` is `feat`, `fix`, `docs`, `test`, `build` or `ci`.
+The body says why, what the owner notices and how it was checked.
+
 ## Screenshots and recordings
 
 With ffmpeg on your path, `npm run media` starts the demo, records it and rewrites `docs/media/`. Stop any other demo or dev server first. See [scripts/capture.ts](scripts/capture.ts).

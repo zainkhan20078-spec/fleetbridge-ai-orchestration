@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { click, cut, ffmpeg, glide, park, pause, record, scrollBy, toGif, toMp4, type Recording } from "./capture/record";
-import { startDemo, type DemoServer } from "./capture/server";
+import { startDemo, startSandbox, type DemoServer } from "./capture/server";
 
 const ROOT = path.resolve(__dirname, "..");
 const MEDIA = path.join(ROOT, "docs", "media");
@@ -285,6 +285,81 @@ async function recordScene(context: BrowserContext, base: string, scene: Scene, 
   }
 }
 
+/**
+ * Pictures of situations, for the manual. They add their own records, so they
+ * are taken after everything that counts what is on the screen.
+ */
+async function situations(page: Page, base: string): Promise<void> {
+  const send = async (event_type: string, payload: Record<string, unknown>) => {
+    const response = await page.request.post(`${base}/api/webhooks/limo-anywhere`, {
+      data: { event_type, event_id: `evt-manual-${Math.random().toString(36).slice(2)}`, payload },
+    });
+    if (!response.ok()) throw new Error(`${event_type}: ${response.status()}`);
+  };
+  const letter = async (q: string): Promise<string> => {
+    const response = await page.request.get(`${base}/api/artifacts?kind=gmail_draft&q=${encodeURIComponent(q)}`);
+    return ((await response.json()) as { artifacts: Array<{ id: string }> }).artifacts[0].id;
+  };
+  const picture = async (name: string, id: string) => {
+    await visit(page, `${base}/outbox?artifact=${id}`);
+    await screenshot(page, name);
+  };
+  const trip = (passenger_name: string, extra: Record<string, unknown>) => ({
+    passenger_name,
+    passenger_email: "guest@example.com",
+    pickup_datetime: new Date(Math.ceil((Date.now() + 72 * 3600_000) / 3600_000) * 3600_000).toISOString(),
+    pickup_location: "Harry Reid International Airport, Terminal 3",
+    dropoff_location: "Wynn Las Vegas",
+    vehicle_type_requested: "Sedan",
+    quoted_fare: 135.6,
+    flight_number: "DL1042",
+    ...extra,
+  });
+
+  await send("Reservation.Created", trip("Ms. Grace Lindqvist", { reservation_id: "RES-MANUAL-1" }));
+  const booked = await letter("Lindqvist");
+  await page.request.post(`${base}/api/artifacts/${booked}/review`, { data: { decision: "approved" } });
+  await send("Reservation.Cancelled", { reservation_id: "RES-MANUAL-1" });
+  await picture("cancelled-after-approval", booked);
+
+  await send("Quote.Requested", trip("Mr. Tomas Rivera", { dropoff_location: "12 Mesa Road, Pahrump, NV" }));
+  await picture("fare-withheld", await letter("Rivera"));
+
+  const invoice = {
+    billing_contact_email: "accounts@desertbloom.example",
+    corporate_name: "Desert Bloom Events",
+    invoice_number: "PSS-2026-0555",
+    invoice_id: "PSS-2026-0555",
+  };
+  await send("Invoice.PastDue", { ...invoice, balance_due: 4200, days_past_due: 45 });
+  await send("Invoice.PastDue", { ...invoice, balance_due: 3000, days_past_due: 52 });
+  await picture("reminder-out-of-date", await letter("PSS-2026-0555"));
+}
+
+/** Takes the connection warning from the sandbox, where an account can be made to fail. */
+async function connectionWarning(browser: Browser): Promise<void> {
+  const sandbox = await startSandbox(PORT, PORT + 10);
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    const page = await context.newPage();
+    await page.request.post(`${sandbox.url}/api/auth/login`, { data: { password: sandbox.password } });
+    for (const [service, kind] of [
+      ["google", "not_shared"],
+      ["slack", "revoked"],
+    ]) {
+      await fetch(`${sandbox.pretend}/faults`, { method: "POST", body: new URLSearchParams({ service, kind }) });
+    }
+    await page.request.post(`${sandbox.url}/api/actions/daily-audit`, { data: {} });
+    await visit(page, sandbox.url);
+    const file = path.join(MEDIA, "connection-warning.png");
+    await page.getByRole("region", { name: "A connection needs attention" }).screenshot({ path: file });
+    report("connection-warning.png");
+    await context.close();
+  } finally {
+    sandbox.stop();
+  }
+}
+
 async function capture(server: DemoServer, browser: Browser, work: string): Promise<void> {
   const base = server.url;
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -339,6 +414,8 @@ async function capture(server: DemoServer, browser: Browser, work: string): Prom
   // After the recording, so that the version history has entries.
   await visit(page, `${base}/knowledge`);
   await screenshot(page, "knowledge");
+
+  await situations(page, base);
 }
 
 async function main(): Promise<void> {
@@ -349,6 +426,9 @@ async function main(): Promise<void> {
     const browser = await chromium.launch();
     try {
       await capture(server, browser, work);
+      // Only one dev server can run in a folder.
+      server.stop();
+      await connectionWarning(browser);
     } finally {
       await browser.close();
     }

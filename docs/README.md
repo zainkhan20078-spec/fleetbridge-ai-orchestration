@@ -2,9 +2,11 @@
 
 | Document | Read it to |
 | --- | --- |
+| [Operator's manual](manual/README.md) ([PDF](manual/Liveryline-Manual.pdf)) | Run the office with it, without any programming |
 | [User guide](user-guide.md) | Use each part of the console |
 | [Deployment](deployment.md) | Run it on a server, safely |
 | [Configuration](configuration.md) | Look up an environment variable |
+| [Connecting accounts](connections.md) | Set up Claude, Google and Slack, check them, or practise with pretend ones |
 | [API](api.md) | Call an endpoint or sign a webhook |
 | [Architecture](architecture.md) | Understand how it is built and how it fails |
 
