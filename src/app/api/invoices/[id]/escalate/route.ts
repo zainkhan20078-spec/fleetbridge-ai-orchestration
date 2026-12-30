@@ -1,16 +1,13 @@
 /**
- * POST /api/invoices/:id/escalate
- *
- * Manual controller-initiated escalation. Runs Invoice reminders immediately for a single
- * receivable. The policy gate still applies: invoices inside the grace window are
- * logged as skipped rather than escalated. An existing reminder is replaced only
- * when it was rejected or is out of date.
+ * Drafts a reminder for one invoice on request. One that is not yet old enough is recorded as skipped;
+ * an existing reminder is replaced only if it was rejected or is out of date.
  */
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { invoices } from "@/db/schema";
-import { fail, internalError, isUuid, ok } from "@/lib/api";
-import { runModuleB } from "@/lib/workflows/module-b";
+import { fail, internalError, ok } from "@/lib/http";
+import { runInvoiceReminder } from "@/lib/invoices/reminder/workflow";
+import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,7 +26,7 @@ export async function POST(
   }
 
   try {
-    const result = await runModuleB({
+    const result = await runInvoiceReminder({
       providerEventId: `manual-ar-${invoice.invoiceNumber}-${Date.now()}`,
       invoice,
       trigger: "manual",

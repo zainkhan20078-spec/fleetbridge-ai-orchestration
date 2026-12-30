@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { KnowledgeEditor } from "@/components/knowledge-editor";
-import { TableScroll } from "@/components/table-scroll";
-import { Empty, formatDateTime, PageHeader, Panel } from "@/components/ui";
-import { buildSystemPrompt } from "@/lib/claude/prompts";
+import { KnowledgeEditor } from "@/components/knowledge/knowledge-editor";
+import { Empty, PageHeader, Panel } from "@/components/ui/primitives";
+import { TableScroll } from "@/components/ui/table-scroll";
+import { listPricingRules } from "@/lib/bookings/rate-store";
+import { buildSystemPrompt } from "@/lib/claude/system-prompt";
 import { INTEGRATION_STATUS } from "@/lib/config";
-import { formatUsd } from "@/lib/pricing";
-import { listKnowledge, listKnowledgeRevisions, listPricingRules } from "@/lib/queries";
+import { listKnowledge, listKnowledgeRevisions } from "@/lib/knowledge/documents";
+import { formatUsd } from "@/lib/money";
+import { formatShortDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Knowledge" };
@@ -66,12 +68,12 @@ export default async function KnowledgePage({
               description: active.description,
               xmlContent: active.xmlContent,
               version: active.version,
-              updated: formatDateTime(active.updatedAt),
+              updated: formatShortDateTime(active.updatedAt),
             }}
             revisions={revisions.map((revision) => ({
               version: revision.version,
               xmlContent: revision.xmlContent,
-              replaced: formatDateTime(revision.createdAt),
+              replaced: formatShortDateTime(revision.createdAt),
             }))}
           />
         </div>

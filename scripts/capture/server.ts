@@ -19,7 +19,7 @@ export async function startDemo(port: number): Promise<DemoServer> {
   if (await answers(url)) throw new Error(`Something is already running on ${url}.`);
 
   const password = randomBytes(12).toString("base64url");
-  const child = launch(["scripts/demo.ts", "-H", "127.0.0.1"], {
+  const child = launch(["scripts/dev/demo.ts", "-H", "127.0.0.1"], {
     PORT: String(port),
     CONSOLE_PASSWORD: password,
     SESSION_SECRET: randomBytes(32).toString("base64url"),
@@ -35,7 +35,7 @@ export async function startDemo(port: number): Promise<DemoServer> {
 export async function startSandbox(port: number, pagePort: number): Promise<DemoServer & { pretend: string }> {
   const url = `http://127.0.0.1:${port}`;
   if (await answers(url)) throw new Error(`Something is already running on ${url}.`);
-  const child = launch(["scripts/sandbox.ts"], { PORT: String(port), SANDBOX_PORT: String(pagePort), DEMO_DATA_DIR: "" });
+  const child = launch(["scripts/dev/sandbox.ts"], { PORT: String(port), SANDBOX_PORT: String(pagePort), DEMO_DATA_DIR: "" });
   await ready(child, url);
   const password = /Console password: (\S+)/.exec(child.log())?.[1];
   if (!password) {

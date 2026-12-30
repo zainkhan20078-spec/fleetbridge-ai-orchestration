@@ -1,14 +1,8 @@
-/**
- * POST /api/simulate
- *
- * Runs a sample provider payload through the same pipeline as a real delivery,
- * skipping the signature check and recording it as `simulated`. Used by the
- * console's simulator and by tests.
- */
-import { fail, ok, readJson } from "@/lib/api";
+/** Delivers a sample event through the real intake, recorded as `simulated` instead of signed. */
 import { SECURITY_CONFIG } from "@/lib/config";
-import { DEMO_SCENARIOS, getScenario } from "@/lib/demo";
-import { ingestWebhook } from "@/lib/pipeline";
+import { DEMO_SCENARIOS, getScenario } from "@/lib/demo/scenarios";
+import { ingestWebhook } from "@/lib/events/ingest";
+import { fail, ok, readJson } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

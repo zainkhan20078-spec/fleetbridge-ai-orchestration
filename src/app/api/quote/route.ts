@@ -1,13 +1,8 @@
-/**
- * GET  /api/quote — active pricing guardrail rules.
- * POST /api/quote — deterministic quote calculation (no AI, no side effects).
- *
- * This is the same engine whose output is injected into Claude prompts, so the
- * endpoint doubles as a reconciliation tool for dispatch.
- */
+/** Calculates a fare the way a letter's is calculated. No AI and nothing is written. */
 import { z } from "zod";
-import { ok } from "@/lib/api";
-import { calculateQuote, getPricingRules } from "@/lib/pricing";
+import { calculateQuote } from "@/lib/bookings/pricing";
+import { getPricingRules } from "@/lib/bookings/rate-store";
+import { ok } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 

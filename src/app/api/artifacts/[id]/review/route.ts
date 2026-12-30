@@ -1,7 +1,8 @@
-/** POST /api/artifacts/:id/review — records a human decision. Nothing is sent. */
+/** Records a human decision. Nothing is sent. */
 import { z } from "zod";
-import { fail, isUuid, ok, readJson } from "@/lib/api";
-import { reviewArtifact } from "@/lib/reviews";
+import { reviewArtifact } from "@/lib/drafts/reviews";
+import { fail, ok, readJson } from "@/lib/http";
+import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

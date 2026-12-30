@@ -1,11 +1,7 @@
-/**
- * GET  /api/knowledge — Claude Project knowledge artifacts + pricing guardrails.
- * PUT  /api/knowledge — replace an artifact's XML; the previous text is kept as a revision.
- */
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
-import { updateKnowledge } from "@/lib/knowledge";
-import { listKnowledge, listPricingRules } from "@/lib/queries";
+import { listPricingRules } from "@/lib/bookings/rate-store";
+import { fail, ok, readJson } from "@/lib/http";
+import { listKnowledge, updateKnowledge } from "@/lib/knowledge/documents";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

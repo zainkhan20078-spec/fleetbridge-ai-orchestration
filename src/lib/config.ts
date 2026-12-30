@@ -1,11 +1,4 @@
-/**
- * Centralised runtime configuration.
- *
- * Nothing here throws at import time: the console, seeded demo pipeline and
- * simulated delivery adapters must work in environments where third-party
- * credentials have not yet been provisioned. Each integration reports its own
- * readiness so the UI can display LIVE vs SIMULATED truthfully.
- */
+// Nothing here throws on import: the app must run before any account is connected.
 
 const str = (key: string, fallback = ""): string => {
   const value = process.env[key];
@@ -54,7 +47,7 @@ export const BRAND = {
   timezone: str("OPERATIONS_TIMEZONE", "America/Los_Angeles"),
 } as const;
 
-export const LA_CONFIG = {
+export const LIMO_ANYWHERE_CONFIG = {
   webhookSecret: str("LIMO_ANYWHERE_WEBHOOK_SECRET"),
 } as const;
 
@@ -106,7 +99,7 @@ const paymentInstructions = (): string => {
 
 export const WORKFLOW_CONFIG = {
   paymentInstructions: paymentInstructions(),
-  arEscalationDays: num("AR_ESCALATION_DAYS", 30),
+  reminderAfterDays: num("AR_ESCALATION_DAYS", 30),
   cronSecret: str("CRON_SECRET"),
   draftSenderName: str("GMAIL_DRAFT_SENDER_NAME", "Personal Sedan Services Reservations"),
   gmailUserId: str("GMAIL_USER_ID", "me"),
@@ -126,5 +119,5 @@ export const INTEGRATION_STATUS = {
   ),
   slackAr: Boolean(SLACK_CONFIG.arWebhookUrl),
   slackDispatch: Boolean(SLACK_CONFIG.dispatchWebhookUrl),
-  limoAnywhereSignature: Boolean(LA_CONFIG.webhookSecret),
+  limoAnywhereSignature: Boolean(LIMO_ANYWHERE_CONFIG.webhookSecret),
 } as const;

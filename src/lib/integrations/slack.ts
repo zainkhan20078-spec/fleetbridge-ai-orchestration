@@ -1,17 +1,6 @@
-/**
- * Slack delivery adapter.
- *
- * Two logical channels are used:
- *   - #ar-alerts           (accounts receivable escalation, Module B)
- *   - #daily-dispatch-log  (executive dispatch audit, Module C)
- *
- * Incoming webhooks are used so no bot token is required. Requests are timeout
- * bounded and validated against Slack's plain-text `ok` response. The webhook
- * address is a credential and never appears in an error.
- */
-import { BRAND, SLACK_CONFIG } from "@/lib/config";
+import { SLACK_CONFIG } from "@/lib/config";
 
-export type SlackDelivery = {
+type SlackDelivery = {
   mode: "live" | "simulated";
   reference: string;
   channel: string;
@@ -19,7 +8,7 @@ export type SlackDelivery = {
 };
 
 export class SlackIntegrationError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  constructor(message: string) {
     super(message);
     this.name = "SlackIntegrationError";
   }
@@ -42,6 +31,7 @@ export const escapeSlack = (value: string): string =>
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 const TIMEOUT_MS = 8000;
+
 /** The longest a 429's Retry-After is waited out inside a request. */
 const MAX_WAIT_MS = 10_000;
 
@@ -49,7 +39,7 @@ const variable = (target: SlackTarget): string =>
   target === "ar" ? "SLACK_AR_WEBHOOK_URL (or SLACK_WEBHOOK_URL)" : "SLACK_DISPATCH_WEBHOOK_URL (or SLACK_WEBHOOK_URL)";
 
 /** What the owner should do about Slack's answer. Never contains the address. */
-function advice(target: SlackTarget, status: number, body: string): string {
+export function advice(target: SlackTarget, status: number, body: string): string {
   const replace = `create a new incoming webhook in your Slack app and put it in ${variable(target)}`;
   // Only Slack's own short codes are repeated.
   const code = /^[a-z_]{1,60}$/.test(body) ? body : `HTTP ${status}`;
@@ -171,120 +161,5 @@ export async function checkSlackWebhook(target: SlackTarget): Promise<void> {
 }
 
 /** Cuts to Block Kit's limit without leaving half of an escaped character. */
-const clip = (value: string, max: number): string =>
+export const clip = (value: string, max: number): string =>
   value.length <= max ? value : `${value.slice(0, max - 3).replace(/&[a-z]{0,3}$/, "")}...`;
-
-type Anomaly = { severity: "critical" | "elevated" | "watch"; category: string; detail: string };
-
-const SEVERITY_ORDER = ["critical", "elevated", "watch"];
-const MAX_LISTED = 5;
-
-/** The problems by name, most severe first and incidents ahead of equals. */
-export const anomalyLines = (anomalies: Anomaly[]): string[] => {
-  const rank = (item: Anomaly): number =>
-    SEVERITY_ORDER.indexOf(item.severity) * 2 + (/incident|safety/i.test(item.category) ? 0 : 1);
-  const listed = [...anomalies]
-    .sort((a, b) => rank(a) - rank(b))
-    .slice(0, MAX_LISTED)
-    .map((item) => {
-      const severity = item.severity[0].toUpperCase() + item.severity.slice(1);
-      return `${severity}, ${item.category}: ${item.detail}`.replace(/\s+/g, " ").slice(0, 300);
-    });
-  const rest = anomalies.length - listed.length;
-  return rest > 0 ? [...listed, `and ${rest} more under Workflows, Audit history`] : listed;
-};
-
-/** Executive summary card for #daily-dispatch-log. */
-export function buildDispatchAuditBlocks(input: {
-  auditDate: string;
-  totalTrips: number;
-  revenue: string;
-  toneScore: string;
-  responseGrade: string;
-  anomalies: number;
-  anomalyLines: string[];
-  summary: string;
-  sheetReference: string;
-}): SlackBlock[] {
-  return [
-    {
-      type: "header",
-      text: { type: "plain_text", text: "Daily audit", emoji: false },
-    },
-    {
-      type: "context",
-      elements: [
-        { type: "mrkdwn", text: `*${BRAND.name}*, Las Vegas, ${input.auditDate}` },
-      ],
-    },
-    { type: "divider" },
-    {
-      type: "section",
-      fields: [
-        { type: "mrkdwn", text: `*Trips*\n${input.totalTrips}` },
-        { type: "mrkdwn", text: `*Revenue*\n${input.revenue}` },
-        { type: "mrkdwn", text: `*Tone*\n${input.toneScore} / 5` },
-        { type: "mrkdwn", text: `*Response*\n${escapeSlack(input.responseGrade)}` },
-        { type: "mrkdwn", text: `*Anomalies*\n${input.anomalies}` },
-        { type: "mrkdwn", text: clip(`*Sheet row*\n${escapeSlack(input.sheetReference)}`, 2000) },
-      ],
-    },
-    ...(input.anomalyLines.length > 0
-      ? [{ type: "section", text: { type: "mrkdwn", text: clip(escapeSlack(input.anomalyLines.join("\n")), 3000) } }]
-      : []),
-    { type: "divider" },
-    {
-      type: "section",
-      text: { type: "mrkdwn", text: clip(`*Executive summary*\n${escapeSlack(input.summary)}`, 3000) },
-    },
-  ];
-}
-
-/** High-priority AR card for #ar-alerts. */
-export function buildArEscalationBlocks(input: {
-  corporateName: string;
-  invoiceNumber: string;
-  balanceDue: string;
-  daysPastDue: number;
-  escalationLevel: string;
-  draftUrl: string;
-  gmailUrl: string | null;
-}): SlackBlock[] {
-  const fields: SlackBlock[] = [
-    { type: "mrkdwn", text: clip(`*Account*\n${escapeSlack(input.corporateName)}`, 2000) },
-    { type: "mrkdwn", text: clip(`*Invoice*\n${escapeSlack(input.invoiceNumber)}`, 2000) },
-    { type: "mrkdwn", text: `*Balance due*\n${input.balanceDue}` },
-    { type: "mrkdwn", text: `*Days past due*\n${input.daysPastDue}` },
-  ];
-
-  // Slack refuses the whole message if a button's address is not a web address.
-  const button = (label: string, url: string | null, extra: SlackBlock = {}): SlackBlock[] =>
-    url && /^https?:\/\/\S+$/.test(url) && url.length <= 3000
-      ? [{ type: "button", text: { type: "plain_text", text: label, emoji: false }, url, ...extra }]
-      : [];
-  const buttons = [
-    ...button("Open console draft", input.draftUrl, { style: "primary" }),
-    ...button("Open Gmail drafts", input.gmailUrl),
-  ];
-
-  const blocks: SlackBlock[] = [
-    {
-      type: "header",
-      text: { type: "plain_text", text: "AR reminder ready for review", emoji: false },
-    },
-    {
-      type: "context",
-      elements: [
-        {
-          type: "mrkdwn",
-          text: `*Priority*: ${input.escalationLevel.toUpperCase()}. Review before sending.`,
-        },
-      ],
-    },
-    { type: "divider" },
-    { type: "section", fields },
-    ...(buttons.length > 0 ? [{ type: "actions", elements: buttons }] : []),
-  ];
-
-  return blocks;
-}

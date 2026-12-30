@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { EventsTable } from "@/components/events-table";
+import { EventsTable } from "@/components/events/events-table";
 import { eventLabel } from "@/components/labels";
-import { Empty, PageHeader, Panel } from "@/components/ui";
-import { CANONICAL_EVENT_TYPES } from "@/lib/events";
-import { listEvents } from "@/lib/queries";
+import { Empty, PageHeader, Panel } from "@/components/ui/primitives";
+import { listEvents } from "@/lib/events/queries";
+import { CANONICAL_EVENT_TYPES } from "@/lib/events/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Events" };

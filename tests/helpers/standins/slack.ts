@@ -5,7 +5,7 @@
  * https://docs.slack.dev/reference/block-kit/blocks
  */
 import { randomBytes } from "node:crypto";
-import { faultSwitches, listen, need, pause, type Answer, type Scripted } from "./shared";
+import { type Answer, faultSwitches, listen, need, pause, type Scripted } from "./shared";
 
 export type SlackFault = "revoked" | "archived" | "rate_limited" | "down" | "slow";
 

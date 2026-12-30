@@ -1,8 +1,8 @@
 /** Access rules for every page and API route. */
-import { NextResponse, type NextRequest } from "next/server";
-import { fail } from "@/lib/api";
-import { isValidSession, mustFailClosed, SESSION_COOKIE } from "@/lib/auth";
+import { type NextRequest, NextResponse } from "next/server";
+import { isValidSession, mustFailClosed, SESSION_COOKIE } from "@/lib/auth/session";
 import { SECURITY_CONFIG } from "@/lib/config";
+import { fail } from "@/lib/http";
 
 export const config = {
   // The webhook is left out so Next does not buffer its body before the route's size check.

@@ -1,6 +1,5 @@
-/** GET /api/events — recent webhook deliveries with normalized routing state. */
-import { ok, parseLimit } from "@/lib/api";
-import { listEvents } from "@/lib/queries";
+import { listEvents } from "@/lib/events/queries";
+import { ok, parseLimit } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 

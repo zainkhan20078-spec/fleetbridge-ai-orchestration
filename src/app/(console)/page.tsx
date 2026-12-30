@@ -1,24 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ActionButton } from "@/components/action-button";
-import { ConnectionAlert } from "@/components/connection-alert";
-import { EventSimulator } from "@/components/event-simulator";
-import { EventsTable } from "@/components/events-table";
+import { ActionButton } from "@/components/actions/action-button";
+import { NameBoard } from "@/components/drafts/name-board";
+import { EventSimulator } from "@/components/events/event-simulator";
+import { EventsTable } from "@/components/events/events-table";
 import { FOLLOW_UPS } from "@/components/labels";
-import { NameBoard } from "@/components/name-board";
-import { TableScroll } from "@/components/table-scroll";
-import { Empty, FigureStrip, PageHeader, Panel, StatusPill } from "@/components/ui";
+import { ConnectionAlert } from "@/components/shell/connection-alert";
+import { Empty, FigureStrip, PageHeader, Panel, StatusPill } from "@/components/ui/primitives";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { SECURITY_CONFIG } from "@/lib/config";
-import { DEMO_SCENARIOS } from "@/lib/demo";
-import { formatUsd } from "@/lib/pricing";
-import {
-  getConnectionProblems,
-  getDashboardMetrics,
-  getFollowUps,
-  listArtifacts,
-  listEvents,
-  listInvoices,
-} from "@/lib/queries";
+import { DEMO_SCENARIOS } from "@/lib/demo/scenarios";
+import { getFollowUps } from "@/lib/drafts/context";
+import { listArtifacts } from "@/lib/drafts/queries";
+import { listEvents } from "@/lib/events/queries";
+import { listInvoices } from "@/lib/invoices/queries";
+import { getDashboardMetrics } from "@/lib/metrics";
+import { formatUsd } from "@/lib/money";
+import { getConnectionProblems } from "@/lib/workflows/connections";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview" };
@@ -72,7 +70,7 @@ export default async function OverviewPage() {
         description="Drafts waiting for a decision, and what has happened in the last 24 hours."
         actions={
           <>
-            <ActionButton action={{ type: "sweep" }} label="Check overdue invoices" busyLabel="Checking invoices" />
+            <ActionButton action={{ type: "check-overdue" }} label="Check overdue invoices" busyLabel="Checking invoices" />
             <ActionButton action={{ type: "audit" }} label="Run daily audit" busyLabel="Running audit" variant="primary" />
           </>
         }

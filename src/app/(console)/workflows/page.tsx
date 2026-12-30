@@ -1,33 +1,36 @@
 import type { Metadata } from "next";
-import { ActionButton } from "@/components/action-button";
+import { ActionButton } from "@/components/actions/action-button";
 import { workflowName } from "@/components/labels";
-import { RunsTable } from "@/components/runs-table";
-import { TableScroll } from "@/components/table-scroll";
-import { formatDateTime, PageHeader, Panel } from "@/components/ui";
+import { PageHeader, Panel } from "@/components/ui/primitives";
+import { TableScroll } from "@/components/ui/table-scroll";
+import { RunsTable } from "@/components/workflows/runs-table";
+import { listAudits } from "@/lib/audit/queries";
 import { SECURITY_CONFIG, WORKFLOW_CONFIG } from "@/lib/config";
-import { formatUsd } from "@/lib/pricing";
-import { listAudits, listRuns } from "@/lib/queries";
+import { formatUsd } from "@/lib/money";
+import { formatShortDateTime } from "@/lib/time";
+import { WORKFLOW } from "@/lib/workflows/names";
+import { listRuns } from "@/lib/workflows/queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Workflows" };
 
 const WORKFLOWS = [
   {
-    module: "A",
+    module: WORKFLOW.bookingLetter,
     summary: "Writes a letter for each quote or booking request, with the fare worked out by the console.",
     starts: "A quote request or new reservation arrives.",
     produces: "A Gmail draft that waits for your decision. It is never sent.",
     fails: "If Claude cannot be reached, a template is used. If the run fails, the event is marked failed and can be replayed.",
   },
   {
-    module: "B",
+    module: WORKFLOW.invoiceReminder,
     summary: "Writes a payment reminder for a corporate invoice that is well past due.",
-    starts: `An invoice more than ${WORKFLOW_CONFIG.arEscalationDays} days past due arrives, or someone checks overdue invoices.`,
+    starts: `An invoice more than ${WORKFLOW_CONFIG.reminderAfterDays} days past due arrives, or someone checks overdue invoices.`,
     produces: "A Gmail draft and an alert in the accounts Slack channel.",
     fails: "The invoice is not marked escalated, so the next check tries it again.",
   },
   {
-    module: "C",
+    module: WORKFLOW.dailyAudit,
     summary: "Reviews the last 24 hours of inquiries, calls and completed shifts.",
     starts: "The daily schedule runs, or someone runs it here.",
     produces: "A row in Google Sheets and a summary in the dispatch Slack channel.",
@@ -36,13 +39,13 @@ const WORKFLOWS = [
 ] as const;
 
 function auditFacts(audit: Awaited<ReturnType<typeof listAudits>>[number]): Array<[string, string]> {
-  const kpis = audit.kpis as Record<string, unknown>;
+  const kpis = audit.kpis;
   return [
     ["Tone, of 5", Number.parseFloat(audit.toneScore).toFixed(1)],
     ["Response time", audit.responseTimeGrade],
     ["Revenue", formatUsd(Number(kpis.revenue_estimate ?? 0))],
     ["Trips", String(kpis.total_trips ?? 0)],
-    ["Flags", String((audit.anomalies as unknown[]).length)],
+    ["Flags", String(audit.anomalies.length)],
   ];
 }
 
@@ -72,9 +75,9 @@ export default async function WorkflowsPage() {
                 <dd>{workflow.fails}</dd>
               </dl>
               <div className="flex flex-wrap items-start gap-2">
-              {workflow.module === "B" ? (
-                <ActionButton action={{ type: "sweep" }} label="Check overdue invoices" busyLabel="Checking invoices" />
-              ) : workflow.module === "C" ? (
+              {workflow.module === WORKFLOW.invoiceReminder ? (
+                <ActionButton action={{ type: "check-overdue" }} label="Check overdue invoices" busyLabel="Checking invoices" />
+              ) : workflow.module === WORKFLOW.dailyAudit ? (
                 <ActionButton action={{ type: "audit" }} label="Run daily audit" busyLabel="Running audit" />
               ) : SECURITY_CONFIG.simulatorEnabled ? (
                 <ActionButton
@@ -105,7 +108,7 @@ export default async function WorkflowsPage() {
             {audits.map((audit) => (
               <li key={audit.id} className="px-5 py-3 text-sm">
                 <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="font-bold">{formatDateTime(audit.auditDate)}</span>
+                  <span className="font-bold">{formatShortDateTime(audit.auditDate)}</span>
                   <span>{Number.parseFloat(audit.overallScore).toFixed(1)} of 5 overall</span>
                 </p>
                 <p className="mt-1">{audit.narrative}</p>
@@ -137,16 +140,16 @@ export default async function WorkflowsPage() {
               </thead>
               <tbody>
                 {audits.map((audit) => {
-                  const kpis = audit.kpis as Record<string, unknown>;
+                  const kpis = audit.kpis;
                   return (
                     <tr key={audit.id}>
-                      <td className="whitespace-nowrap">{formatDateTime(audit.auditDate)}</td>
+                      <td className="whitespace-nowrap">{formatShortDateTime(audit.auditDate)}</td>
                       <td className="num">{Number.parseFloat(audit.overallScore).toFixed(1)}</td>
                       <td className="num">{Number.parseFloat(audit.toneScore).toFixed(1)}</td>
                       <td>{audit.responseTimeGrade}</td>
                       <td className="num">{formatUsd(Number(kpis.revenue_estimate ?? 0))}</td>
                       <td className="num">{String(kpis.total_trips ?? 0)}</td>
-                      <td className="num">{(audit.anomalies as unknown[]).length}</td>
+                      <td className="num">{audit.anomalies.length}</td>
                       <td className="min-w-[320px] max-w-[60ch]">{audit.narrative}</td>
                     </tr>
                   );

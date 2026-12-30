@@ -8,7 +8,7 @@
  * https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append
  */
 import { createVerify, generateKeyPairSync, randomBytes } from "node:crypto";
-import { faultSwitches, listen, need, pause, type Answer, type Scripted } from "./shared";
+import { type Answer, faultSwitches, listen, need, pause, type Scripted } from "./shared";
 
 export type GoogleFault =
   | "wrong_key"

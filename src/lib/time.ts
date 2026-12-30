@@ -68,3 +68,24 @@ export const formatDateTime = (date: Date): string =>
 
 /** YYYY-MM-DD of the operating day, for keys and spreadsheet cells. */
 export const localDateKey = (date: Date): string => date.toLocaleDateString("en-CA", { timeZone: BRAND.timezone });
+
+const format = (value: Date | string | null | undefined, options: Intl.DateTimeFormatOptions): string => {
+  if (!value) return "Not recorded";
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "Not recorded";
+  return new Intl.DateTimeFormat("en-US", { timeZone: BRAND.timezone, ...options }).format(date);
+};
+
+export const formatShortDateTime = (value: Date | string | null | undefined): string =>
+  format(value, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+export const formatFullDateTime = (value: Date | string | null | undefined): string =>
+  format(value, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });

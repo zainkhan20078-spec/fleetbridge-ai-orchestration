@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { NoticeBoard } from "@/components/notice-board";
+import { NoticeBoard } from "@/components/ui/notice-board";
 
 export const metadata: Metadata = { title: "Page not found" };
 

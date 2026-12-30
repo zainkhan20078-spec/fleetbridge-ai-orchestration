@@ -24,7 +24,7 @@ const REASON = "Share the spreadsheet with dispatch@example.com as Editor.";
 const storeRun = (summary: string, sheets: string | null) =>
   sql(
     `insert into workflow_runs (module, trigger, status, mode, summary, output, finished_at)
-     values ('C', 'manual', '${sheets ? "failed" : "succeeded"}', 'live', '${summary}',
+     values ('daily-audit', 'manual', '${sheets ? "failed" : "succeeded"}', 'live', '${summary}',
              '${JSON.stringify({ connections: { "Google Sheets": sheets } })}'::jsonb, now())`,
   );
 

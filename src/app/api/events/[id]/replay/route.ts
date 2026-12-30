@@ -1,15 +1,10 @@
-/**
- * POST /api/events/:id/replay
- *
- * Re-processes a persisted event. A new event id is minted (`-replay-<ts>`) so the
- * replay is separately auditable and cannot collide with the idempotency key of
- * the original delivery.
- */
+/** Processes a stored event again under a new event id, so that it does not count as a redelivery. */
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { webhookEvents } from "@/db/schema";
-import { fail, isUuid } from "@/lib/api";
-import { ingestWebhook } from "@/lib/pipeline";
+import { ingestWebhook } from "@/lib/events/ingest";
+import { fail } from "@/lib/http";
+import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,7 +19,7 @@ export async function POST(
 
   if (!event) return fail("not_found", "Event not found.", 404);
 
-  const payload = event.payload as Record<string, unknown>;
+  const payload = event.payload;
   const replayBody = {
     ...payload,
     event_type: payload.event_type ?? event.eventType,

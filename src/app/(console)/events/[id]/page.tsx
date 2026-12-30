@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionButton } from "@/components/action-button";
+import { ActionButton } from "@/components/actions/action-button";
+import { EventStatus } from "@/components/events/events-table";
 import { eventLabel, eventOutcome, eventSubject, SIGNATURES } from "@/components/labels";
-import { EventStatus } from "@/components/events-table";
-import { RunsTable } from "@/components/runs-table";
-import { formatFullDateTime, PageHeader, Panel, StatusPill } from "@/components/ui";
-import { getEvent } from "@/lib/queries";
+import { PageHeader, Panel, StatusPill } from "@/components/ui/primitives";
+import { RunsTable } from "@/components/workflows/runs-table";
+import { getEvent } from "@/lib/events/queries";
+import { ROUTING } from "@/lib/events/types";
+import { formatFullDateTime } from "@/lib/time";
+import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Event" };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function Json({ value, label }: { value: unknown; label: string }) {
   return (
@@ -23,11 +24,11 @@ function Json({ value, label }: { value: unknown; label: string }) {
 
 export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const { event, runs, artifacts, related } = await getEvent(id);
   if (!event) notFound();
   // Validation failed, so no workflow ran and a replay would fail the same way.
-  const invalid = event.routing === "invalid";
+  const invalid = event.routing === ROUTING.invalid;
 
   return (
     <div className="space-y-6">

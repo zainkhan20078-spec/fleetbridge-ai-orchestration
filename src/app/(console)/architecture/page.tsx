@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { TableScroll } from "@/components/table-scroll";
-import { PageHeader, Panel } from "@/components/ui";
+import { PageHeader, Panel } from "@/components/ui/primitives";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { WORKFLOW_CONFIG } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ const STEPS = [
   },
   {
     name: "Check",
-    body: `The fields are validated. Invoices go further only after ${WORKFLOW_CONFIG.arEscalationDays} days past due. Shifts are saved for the daily audit.`,
+    body: `The fields are validated. Invoices go further only after ${WORKFLOW_CONFIG.reminderAfterDays} days past due. Shifts are saved for the daily audit.`,
   },
   {
     name: "Price",
@@ -21,7 +21,7 @@ const STEPS = [
   },
   {
     name: "Write",
-    body: "Claude writes the draft from the facts and the knowledge documents. Without a key, or if the call fails, a template writes it. In code, booking letters are module A.",
+    body: "Claude writes the draft from the facts and the knowledge documents. Without a key, or if the call fails, a template writes it.",
   },
   {
     name: "Approve",

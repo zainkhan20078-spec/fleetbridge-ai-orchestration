@@ -1,6 +1,6 @@
-/** GET /api/artifacts — Gmail drafts, Slack messages and Sheets rows produced by the orchestrator. */
-import { ok, parseLimit } from "@/lib/api";
-import { listArtifacts } from "@/lib/queries";
+/** GET /api/artifacts — Gmail drafts, Slack messages and Sheets rows the workflows produced. */
+import { listArtifacts } from "@/lib/drafts/queries";
+import { ok, parseLimit } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 

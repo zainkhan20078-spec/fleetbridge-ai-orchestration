@@ -13,7 +13,7 @@ tests
 # type-checks whatever it is given. The images need only the migration script.
 playwright.config.ts
 scripts/*
-!scripts/migrate.ts
+!scripts/ops/migrate.ts
 .demo-data
 *.tsbuildinfo
 *.log

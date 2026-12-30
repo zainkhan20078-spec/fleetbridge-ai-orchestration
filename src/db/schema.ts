@@ -1,11 +1,3 @@
-/**
- * Automation and AI orchestration schema.
- *
- * Every inbound Limo Anywhere event is persisted before it is routed, which
- * gives the orchestration layer replayability, idempotency and an audit trail.
- * Downstream artefacts (Gmail drafts, Slack posts, Sheets rows) are persisted in
- * `artifacts` so operators can inspect exactly what the AI produced.
- */
 import {
   boolean,
   index,
@@ -29,8 +21,8 @@ export const webhookEvents = pgTable(
     source: text("source").notNull().default("limo-anywhere"),
     transport: text("transport").notNull().default("native"), // native | zapier
     signatureStatus: text("signature_status").notNull().default("unverified"),
-    status: text("status").notNull().default("received"), // received | processed | failed | skipped | duplicate
-    routing: text("routing").notNull().default("none"), // module-a | module-b | module-c | shift-ingest | booking-cancelled | invoice-paid | invoice-part-paid | superseded | no-match | none
+    status: text("status").notNull().default("received"), // received | processed | failed
+    routing: text("routing").notNull().default("none"), // see ROUTING
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     normalized: jsonb("normalized").$type<Record<string, unknown>>(),
     error: text("error"),
@@ -73,7 +65,7 @@ export const reservations = pgTable(
   (table) => [index("reservations_created_at_idx").on(table.createdAt)],
 );
 
-/** Corporate receivable balances. Escalated to Module B past 30 days. */
+/** Corporate receivable balances. A reminder is drafted once one is past the configured age. */
 export const invoices = pgTable(
   "invoices",
   {
@@ -92,7 +84,7 @@ export const invoices = pgTable(
   (table) => [uniqueIndex("invoices_external_id_idx").on(table.externalId)],
 );
 
-/** Completed driver shifts used by Module C quality audits. */
+/** Completed driver shifts read by the daily audit. */
 export const shifts = pgTable(
   "shifts",
   {
@@ -109,7 +101,7 @@ export const shifts = pgTable(
   (table) => [uniqueIndex("shifts_external_id_idx").on(table.externalId)],
 );
 
-/** Inbound inquiries + transcripts rolled into the Module C daily batch. */
+/** Inbound inquiries + transcripts read by the daily audit. */
 export const communicationLogs = pgTable("communication_logs", {
   id: uuid("id").primaryKey().defaultRandom(),
   channel: text("channel").notNull(), // email | phone
@@ -120,12 +112,12 @@ export const communicationLogs = pgTable("communication_logs", {
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** One row per workflow execution (Module A / B / C). */
+/** One row per workflow execution. */
 export const workflowRuns = pgTable(
   "workflow_runs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    module: text("module").notNull(), // A | B | C
+    module: text("module").notNull(), // see WORKFLOW
     trigger: text("trigger").notNull(), // webhook | cron | manual
     eventId: text("event_id"),
     status: text("status").notNull().default("running"), // running | succeeded | failed | skipped
@@ -171,7 +163,7 @@ export const artifacts = pgTable(
   ],
 );
 
-/** Deterministic pricing guardrails injected into every Claude prompt. */
+/** Vehicle rates that fares are calculated from. */
 export const pricingRules = pgTable(
   "pricing_rules",
   {
@@ -193,7 +185,7 @@ export const pricingRules = pgTable(
   (table) => [uniqueIndex("pricing_rules_vehicle_class_idx").on(table.vehicleClass)],
 );
 
-/** Claude Project knowledge artifacts, editable from the console. */
+/** What Claude is told before it writes; editable from the console. */
 export const knowledgeDocuments = pgTable(
   "knowledge_documents",
   {
@@ -224,7 +216,7 @@ export const knowledgeRevisions = pgTable(
   (table) => [uniqueIndex("knowledge_revisions_slug_version_idx").on(table.slug, table.version)],
 );
 
-/** Structured output of the daily dispatch audit (Module C). */
+/** Structured output of the daily audit. */
 export const dispatchAudits = pgTable("dispatch_audits", {
   id: uuid("id").primaryKey().defaultRandom(),
   runId: uuid("run_id"),

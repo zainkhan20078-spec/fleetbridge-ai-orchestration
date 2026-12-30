@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LoginForm } from "@/components/login-form";
-import { Logo } from "@/components/logo";
-import { NoticeBoard } from "@/components/notice-board";
+import { LoginForm } from "@/components/shell/login-form";
+import { Logo } from "@/components/shell/logo";
+import { NoticeBoard } from "@/components/ui/notice-board";
 import { SECURITY_CONFIG } from "@/lib/config";
 
 export const dynamic = "force-dynamic";

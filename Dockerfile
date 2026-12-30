@@ -6,7 +6,7 @@ RUN npm ci
 # Run once before the app starts; see compose.yaml.
 FROM deps AS migrate
 COPY drizzle ./drizzle
-COPY scripts/migrate.ts ./scripts/migrate.ts
+COPY scripts/ops/migrate.ts ./scripts/ops/migrate.ts
 USER node
 CMD ["npm", "run", "db:migrate"]
 

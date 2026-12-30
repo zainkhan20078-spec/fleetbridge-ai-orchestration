@@ -1,13 +1,9 @@
 /**
- * GET|POST /api/cron/ar-escalation
- *
- * Sweeps open receivables past the escalation threshold through Invoice reminders. Safe to
- * repeat: escalated invoices are excluded.
- *
+ * Drafts reminders for overdue invoices. Safe to repeat: an invoice with a reminder is left out.
  * Auth: `Authorization: Bearer <CRON_SECRET>`.
  */
-import { authorizeCron } from "@/lib/api";
-import { arEscalationSweep } from "../_jobs";
+import { authorizeCron } from "@/lib/http";
+import { draftOverdueReminders } from "../../_jobs";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,7 +11,7 @@ export const maxDuration = 60;
 
 async function handle(request: Request): Promise<Response> {
   const auth = authorizeCron(request);
-  return auth.ok ? arEscalationSweep("cron") : auth.response;
+  return auth.ok ? draftOverdueReminders("cron") : auth.response;
 }
 
 export const GET = handle;

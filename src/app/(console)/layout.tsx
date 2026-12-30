@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { CommandMenu } from "@/components/command-menu";
-import { Logo } from "@/components/logo";
-import { SidebarNav } from "@/components/nav";
-import { describeDraft } from "@/components/name-board";
-import { SignOutButton } from "@/components/sign-out-button";
+import { CommandMenu } from "@/components/shell/command-menu";
+import { Logo } from "@/components/shell/logo";
+import { SidebarNav } from "@/components/shell/sidebar-nav";
+import { SignOutButton } from "@/components/shell/sign-out-button";
 import { BRAND, INTEGRATION_STATUS, SECURITY_CONFIG } from "@/lib/config";
-import { countArtifacts, getConnectionProblems, listArtifacts } from "@/lib/queries";
+import { countArtifacts, listArtifacts } from "@/lib/drafts/queries";
+import { describeDraft } from "@/lib/drafts/summary";
+import { getConnectionProblems } from "@/lib/workflows/connections";
 
 export const dynamic = "force-dynamic";
 

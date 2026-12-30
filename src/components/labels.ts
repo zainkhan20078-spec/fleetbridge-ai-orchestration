@@ -1,3 +1,6 @@
+import { ROUTING } from "@/lib/events/types";
+import { WORKFLOW } from "@/lib/workflows/names";
+
 const EVENT_LABELS: Record<string, string> = {
   "Quote.Requested": "Quote requested",
   "Reservation.Created": "Reservation created",
@@ -9,28 +12,28 @@ const EVENT_LABELS: Record<string, string> = {
 
 export const eventLabel = (type: string): string => EVENT_LABELS[type] ?? type;
 
-export const WORKFLOW_NAMES: Record<string, string> = {
-  A: "Booking letters",
-  B: "Invoice reminders",
-  C: "Daily audit",
+const WORKFLOW_LABELS: Record<string, string> = {
+  [WORKFLOW.bookingLetter]: "Booking letters",
+  [WORKFLOW.invoiceReminder]: "Invoice reminders",
+  [WORKFLOW.dailyAudit]: "Daily audit",
 };
 
-export const workflowName = (module: string): string => WORKFLOW_NAMES[module] ?? module;
+export const workflowName = (module: string): string => WORKFLOW_LABELS[module] ?? module;
 
 const OUTCOMES: Record<string, string> = {
-  "module-a": "Letter drafted",
-  "module-b": "Reminder drafted",
-  "ar-monitor": "Tracked",
-  "shift-ingest": "Saved for audit",
-  "booking-cancelled": "Booking cancelled",
-  "invoice-paid": "Invoice marked paid",
-  "invoice-part-paid": "Part payment recorded",
+  [ROUTING.bookingLetter]: "Letter drafted",
+  [ROUTING.invoiceReminder]: "Reminder drafted",
+  [ROUTING.reminderNotDue]: "Tracked",
+  [ROUTING.shiftSaved]: "Saved for audit",
+  [ROUTING.bookingCancelled]: "Booking cancelled",
+  [ROUTING.invoicePaid]: "Invoice marked paid",
+  [ROUTING.partPayment]: "Part payment recorded",
 };
 
 export const FOLLOW_UPS = { cancelled: "Trip cancelled", paid: "Invoice paid", changed: "Balance changed" } as const;
 
 export function eventOutcome(event: { status: string; routing: string; eventType: string }): string {
-  if (event.routing === "no-match") {
+  if (event.routing === ROUTING.noMatch) {
     return event.eventType === "Reservation.Cancelled" ? "No booking found" : "No invoice found";
   }
   return (
