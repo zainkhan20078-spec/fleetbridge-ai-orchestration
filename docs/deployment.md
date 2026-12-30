@@ -7,17 +7,15 @@
 - [Docker](#docker)
 - [Sending events](#sending-events)
 - [Scheduling](#scheduling)
-- [Google Workspace](#google-workspace)
-- [Slack](#slack)
+- [Claude, Google and Slack](#claude-google-and-slack)
 - [Upgrading from 0.1.0](#upgrading-from-010)
 - [Checklist](#checklist)
 
-Read the [known limits](../README.md#known-limits) first. The live Claude, Google and Slack calls and the Docker files have not been tested, so try each in a safe account before relying on it. The production server (`npm start`) has been checked: it refuses to run without the secrets, and it rejects forged sessions, writes from another origin, unsigned webhooks and duplicate deliveries.
+Read the [known limits](../README.md#known-limits) first. The Claude, Google and Slack calls have been tested against strict stand-ins, not live accounts, so try each with a test account before relying on it. CI runs the Docker setup on Linux. The production server (`npm start`) has been checked: it refuses to run without the secrets, and it rejects forged sessions, writes from another origin, unsigned webhooks and duplicate deliveries.
 
 ## What you need
 
-- Node.js 22 or newer, or Docker.
-- A Postgres database.
+- Node.js 22 or newer and a Postgres database, or Docker with Compose, which brings both.
 - A reverse proxy that terminates TLS. The session cookie is marked `Secure` in production, so sign-in over plain HTTP does not work.
 
 ## Required secrets
@@ -48,7 +46,7 @@ Set `DATABASE_URL`, then apply the migrations in `drizzle/`:
 npm run db:migrate
 ```
 
-Run it before starting a new version. It applies only what is missing. Back up the database before upgrading.
+Run it before starting a new version. It applies only what is missing. Back up the database before upgrading. With [Docker](#docker), Compose runs it for you.
 
 Vehicle prices and knowledge documents are inserted on first use if they are missing, and never overwritten afterwards. Check them before going live: the prices are samples for the sample operator, in the `pricing_rules` table, and are changed with SQL.
 
@@ -66,12 +64,29 @@ Run one instance unless you have a reason not to. Sign-in throttling is counted 
 
 ## Docker
 
-The `Dockerfile` and `compose.yaml` have not been run. `compose.yaml` describes Postgres, a one-time migration service and the app, published on `127.0.0.1:3000` only.
+CI builds the `Dockerfile` and runs `compose.yaml` on Linux. `compose.yaml` describes Postgres, a one-time migration service and the app, published on `127.0.0.1:3000` only.
 
 1. Copy `.env.example` to `.env`.
-2. Set `POSTGRES_PASSWORD` (URL-safe characters) and the [required secrets](#required-secrets).
-3. Run `docker compose up --build -d`.
+2. In `.env`, set `POSTGRES_PASSWORD`, the [required secrets](#required-secrets), `SESSION_SECRET` and `PUBLIC_APP_URL`. The database password goes into a URL, so use only letters, digits, `-` and `_`; the command above that makes a value is safe. Compose expands `$` in this file, so put single quotes around any value that contains one.
+3. Run `docker compose up --build -d`. After about half a minute, `docker compose ps` should show the app as `healthy`.
 4. Point your TLS proxy at `127.0.0.1:3000`.
+
+Compose sets `DATABASE_URL` itself, so the one in `.env` is not used. The app and database start again after a reboot, provided Docker does. After changing `.env`, run `docker compose up -d`.
+
+`healthy` means the app runs and reaches the database. It does not mean the secrets are set, so send the test event and sign in as in the [checklist](#checklist).
+
+The database is kept in a Docker volume. `docker compose down` keeps it and `docker compose down -v` deletes it. Its password is fixed when the volume is created, so changing `POSTGRES_PASSWORD` later locks the app out.
+
+To back up, and to upgrade after fetching a new version:
+
+```bash
+docker compose exec -T db pg_dump -U app app > backup.sql
+docker compose up --build -d
+```
+
+The second command applies new migrations before starting the app. To run the SQL mentioned in this guide, open a prompt with `docker compose exec db psql -U app app`.
+
+`scripts/docker-smoke.sh` runs these steps against a throwaway database and checks the result. It needs port 3000 free and will not touch an existing `.env` unless given `--replace-env`.
 
 ## Sending events
 
@@ -94,21 +109,9 @@ Nothing runs on a timer inside the app. Call the two routes from your scheduler 
 
 Cron does not read your shell profile, so define `CRON_SECRET` in the crontab or a script. Both routes also accept `GET`. Repeating the overdue check is safe; repeating the audit writes another row and message.
 
-## Google Workspace
+## Claude, Google and Slack
 
-These steps follow how the code authenticates. They have not been run against a live account.
-
-1. In a Google Cloud project, enable the Gmail API and the Google Sheets API.
-2. Create a service account and a JSON key.
-3. In the Workspace admin console, give the service account's client id domain-wide delegation for `https://www.googleapis.com/auth/gmail.compose` and `https://www.googleapis.com/auth/spreadsheets`.
-4. Set `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` and `GOOGLE_IMPERSONATED_USER` (the mailbox where drafts should appear).
-5. For the audit, create a spreadsheet the impersonated user can edit, add a tab named `Daily Dispatch Audit`, set `GOOGLE_SHEET_ID`, and add a header row with the columns listed as `AUDIT_SHEET_COLUMNS` in [module-c.ts](../src/lib/workflows/module-c.ts).
-
-`gmail.compose` allows sending as well as drafting. The app has no send call, but anyone holding the key could send, so protect it.
-
-## Slack
-
-Create an incoming webhook for each channel and set `SLACK_AR_WEBHOOK_URL` and `SLACK_DISPATCH_WEBHOOK_URL`. Not tested against a live workspace.
+Follow [connecting real accounts](connections.md): the keys, the Google delegation, the audit sheet and the two Slack webhooks, then `npm run check:connections`.
 
 ## Upgrading from 0.1.0
 

@@ -9,4 +9,11 @@ playwright-report
 test-results
 docs
 tests
+# Development files may import from tests/, which is left out, and `next build`
+# type-checks whatever it is given. The images need only the migration script.
+playwright.config.ts
+scripts/*
+!scripts/migrate.ts
+.demo-data
+*.tsbuildinfo
 *.log
