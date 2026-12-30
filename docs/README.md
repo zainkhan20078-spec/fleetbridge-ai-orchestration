@@ -1,0 +1,18 @@
+# Liveryline documentation
+
+| Document | Read it to |
+| --- | --- |
+| [User guide](user-guide.md) | Use each part of the console |
+| [Deployment](deployment.md) | Run it on a server, safely |
+| [Configuration](configuration.md) | Look up an environment variable |
+| [API](api.md) | Call an endpoint or sign a webhook |
+| [Architecture](architecture.md) | Understand how it is built and how it fails |
+
+## Decision records
+
+- [0001 Drafts are never sent](decisions/0001-drafts-are-never-sent.md)
+- [0002 Prices are calculated outside the model](decisions/0002-prices-are-calculated-outside-the-model.md)
+- [0003 One shared login](decisions/0003-one-shared-login.md)
+- [0004 Redelivery and idempotency](decisions/0004-redelivery-and-idempotency.md)
+
+[Back to the project page](../README.md)
