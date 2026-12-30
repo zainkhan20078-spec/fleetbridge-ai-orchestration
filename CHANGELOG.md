@@ -18,6 +18,27 @@ The project is renamed from FleetBridge to Liveryline. The repository keeps its 
 - `/api/artifacts/:id/review`, `/api/auth/*`, `/api/actions/*`, `/api/invoices/:id/paid` and `/api/knowledge/revisions`.
 - Unit, integration and browser tests, Dockerfile and Compose file (the Docker files have not been run).
 
+- `Reservation.Cancelled` and `Invoice.Paid` events. Switch them on in the booking system or Zap.
+- `PAYMENT_INSTRUCTIONS`, written in invoice reminders.
+- **Draft new reminder** after a rejected or outdated one.
+- **Already approved, now out of date** on the Overview, and warnings on the letters.
+- Part payments from `Invoice.Paid`.
+
+### Fixed
+
+- A fare is no longer stated for an unrecognized address or for a distance the console does not know.
+- No letter calls itself a confirmation.
+- An invoice with nothing owed is not listed or chased as overdue.
+- A failed event names the fields at fault and no longer offers a replay that would fail again.
+- A cancellation or payment that matches nothing is reported as such.
+- An older event no longer overwrites figures from a later one.
+- Operations lists upcoming pickups first and shows only fares dispatch sent.
+- A refused decision stays on screen with the note that was typed.
+- The daily summary names the anomalies.
+- A letter with no fare shows **Fare to confirm**, not an amount.
+- Draft warnings are listed one by one, and drafts needing a check are marked in the list.
+- Bookings and invoices fit a phone screen.
+
 ### Changed
 
 - Redesigned console.

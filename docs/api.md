@@ -83,6 +83,15 @@ The body is a JSON object with a type and the fields, either flat or nested unde
 | `Quote.Requested`, `Reservation.Created` | `passenger_name`, `pickup_datetime` (with a time), `pickup_location`, `dropoff_location`, `vehicle_type_requested` |
 | `Invoice.PastDue` | `billing_contact_email`, `corporate_name`, `invoice_number`, `balance_due`, `days_past_due` |
 | `Shift.Completed` | `driver_id`, `trips_completed`, `total_revenue` |
+| `Reservation.Cancelled` | `reservation_id` |
+| `Invoice.Paid` | `invoice_id` or `invoice_number` |
+
+`Reservation.Cancelled` and `Invoice.Paid` arrive only if they are switched on in the booking system or Zap.
+
+- `Reservation.Cancelled` (also spelled `canceled`, `cancelled` or `cancel`) marks every booking with that reference cancelled and closes its waiting letter. If a letter was already approved, the summary says the customer may need to be told. A booking that later arrives with the same reference is drafted and marked for checking. `routed` is `booking-cancelled`.
+- `Invoice.Paid` (also `InvoicePaid`, `PaidInvoice`, `InvoicePaymentReceived`) does what **Mark as paid** does, and `routed` is `invoice-paid`. With a `balance_due` above zero it is a part payment: the balance is set to that figure, the status is unchanged and `routed` is `invoice-part-paid`. An invoice already paid is left as it is.
+
+Both answer 202 when no booking or invoice has the reference, with `routed` set to `no-match`. Redelivery and replay are safe: an older event does not overwrite figures from one received later.
 
 PascalCase names such as `PassengerName` and `PickupAddress` are also accepted; [events.ts](../src/lib/events.ts) lists them all. The limit is 512 KB.
 
@@ -108,7 +117,7 @@ Response 202 to the signed example above, on a server with no secret set (`signa
 | 400 | `empty_body`, `invalid_json` or `invalid_envelope` |
 | 401 | `invalid_signature` |
 | 413 | `payload_too_large` |
-| 422 | `unsupported_event` (not stored) or `validation_error` (stored as failed, with `issues`) |
+| 422 | `unsupported_event` (not stored) or `validation_error` (stored as failed, with `issues`; the event's `error` lists them) |
 | 500 | `processing_error`; stored, and a redelivery retries it |
 | 503 | `not_configured` |
 
@@ -155,8 +164,8 @@ Response 200:
   "signature": "No LIMO_ANYWHERE_WEBHOOK_SECRET configured; signatures are recorded as unverified.",
   "idempotency": "Unique constraint on (source, event_id). Re-deliveries return 200 with...",
   "routing": {
-    "Quote.Requested": "Booking confirmations",
-    "Reservation.Created": "Booking confirmations",
+    "Quote.Requested": "Booking letters",
+    "Reservation.Created": "Booking letters",
     "Invoice.PastDue": "Invoice reminders, once more than 30 days past due",
     "Shift.Completed": "Recorded for the next Daily audit"
   }
@@ -167,7 +176,7 @@ Response 200:
 
 ### GET or POST /api/cron/ar-escalation
 
-Drafts reminders for up to ten invoices past the threshold that are not escalated or resolved.
+Drafts reminders for up to ten invoices past the threshold that are not escalated or resolved and have a balance above zero.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/ar-escalation
@@ -289,7 +298,7 @@ Response 200:
       "kind": "gmail_draft",
       "provider": "google",
       "target": "gmail:drafts",
-      "title": "Chauffeured Service Confirmation, Dec 30, 2026",
+      "title": "Your Quote: Chauffeured Service, Dec 30, 2026",
       "body": "Dear Mr. Whitcombe,\n\nThank you for your inquiry. Personal Sedan Servic...",
       "reference": "sim-gmail-draft-my9e6dn3",
       "url": null,
@@ -303,6 +312,7 @@ Response 200:
         "guardrail": "match",
         "latencyMs": 0,
         "passenger": "Mr. Marcus Whitcombe",
+        "eventType": "Quote.Requested",
         "recipient": "m.whitcombe@meridiancapital.example",
         "riskFlags": [
           "Corporate account CORP-1041 terms apply."
@@ -314,6 +324,7 @@ Response 200:
         "internalNote": "Corporate account CORP-1041 terms apply.",
         "outputTokens": 0,
         "reviewReason": null,
+        "reviewReasons": [],
         "providerEventId": "evt_quote_my9e6dm52wirsr",
         "reservationRowId": "df26432f-a0c4-4cf7-a4bf-a42c392d0b9a"
       },
@@ -348,7 +359,7 @@ Response 200:
     "kind": "gmail_draft",
     "provider": "google",
     "target": "gmail:drafts",
-    "title": "Chauffeured Service Confirmation, Dec 30, 2026",
+    "title": "Your Quote: Chauffeured Service, Dec 30, 2026",
     "body": "Dear Mr. Whitcombe,\n\nThank you for your inquiry. Personal Sedan Servic...",
     "reference": "sim-gmail-draft-my9e6dn3",
     "url": null,
@@ -362,6 +373,7 @@ Response 200:
       "guardrail": "match",
       "latencyMs": 0,
       "passenger": "Mr. Marcus Whitcombe",
+      "eventType": "Quote.Requested",
       "recipient": "m.whitcombe@meridiancapital.example",
       "riskFlags": [
         "Corporate account CORP-1041 terms apply."
@@ -373,6 +385,7 @@ Response 200:
       "internalNote": "Corporate account CORP-1041 terms apply.",
       "outputTokens": 0,
       "reviewReason": null,
+      "reviewReasons": [],
       "providerEventId": "evt_quote_my9e6dm52wirsr",
       "reservationRowId": "df26432f-a0c4-4cf7-a4bf-a42c392d0b9a"
     },
@@ -435,7 +448,7 @@ Response 200:
         "event_type": "Quote.Requested"
       },
       "normalized": null,
-      "error": "Event payload failed validation.",
+      "error": "pickup_datetime: Must include a pickup time.",
       "attempts": 1,
       "receivedAt": "2026-12-30T00:23:37.248Z",
       "processedAt": "2026-12-30T00:23:37.256Z"
@@ -535,7 +548,7 @@ Response 200:
 
 ### POST /api/invoices/:id/escalate
 
-Drafts a reminder for one invoice now, even if it was drafted before. An invoice within the threshold is skipped. A paid invoice answers 409 `already_paid`.
+Drafts a reminder for one invoice now, even if it was drafted before, using its current figures. Any reminder still waiting is closed. If the last one was rejected, its note is given to Claude. An invoice within the threshold, or with nothing owed, is skipped. A paid invoice answers 409 `already_paid`.
 
 Response 200:
 
@@ -749,6 +762,7 @@ Response 200:
     "guardrail": "match",
     "quotable": true,
     "reviewReason": null,
+    "reviewReasons": [],
     "promptBlock": "<fare_calculation source=\"limo_anywhere+engine\" status=\"match\">\n  <mod..."
   }
 }
@@ -771,7 +785,7 @@ Response 202:
   "transport": "native",
   "signature": "simulated",
   "routed": "module-a",
-  "summary": "Quote draft prepared for Mr. Marcus Whitcombe: $135.60, fare matches",
+  "summary": "Letter drafted for Mr. Marcus Whitcombe: $135.60, fare matches",
   "scenario": "quote-sedan",
   "scenarioLabel": "Quote: Executive Sedan, LAS arrival"
 }

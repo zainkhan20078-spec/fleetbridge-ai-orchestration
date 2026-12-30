@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/banner.png" width="100%" alt="Liveryline. Every message drafted. Every decision yours. A white name board reads Dr. Priya Raghavan, Booking confirmation, Check the fare.">
+  <img src="docs/media/banner.png" width="100%" alt="Liveryline. Every message drafted. Every decision yours. A white name board reads Dr. Priya Raghavan, Quote, Check the fare.">
 </p>
 
 # Liveryline
@@ -15,7 +15,7 @@ Liveryline turns a chauffeur company's bookings, overdue invoices and shift repo
 Liveryline was previously called FleetBridge. The repository keeps its old address.
 
 <p align="center">
-  <a href="docs/media/hero.mp4"><img src="docs/media/hero.gif" width="100%" alt="A sample booking is delivered, its confirmation draft is opened and read, and it is approved."></a>
+  <a href="docs/media/hero.mp4"><img src="docs/media/hero.gif" width="100%" alt="A sample quote request is delivered, its draft is opened and read, and it is approved."></a>
 </p>
 
 [Watch the same recording as MP4](docs/media/hero.mp4).
@@ -60,11 +60,12 @@ Invoice events skip the pricing step, and shift reports are stored for the daily
 
 | Feature | What it does | Guide |
 | --- | --- | --- |
-| Drafts | Lists booking confirmations and invoice reminders for approval or rejection | [Read, approve and reject](docs/user-guide.md#read-approve-and-reject-drafts) |
+| Drafts | Lists quotes, booking requests and invoice reminders for approval or rejection. No letter is a booking confirmation | [Read, approve and reject](docs/user-guide.md#read-approve-and-reject-drafts) |
 | Search and filters | Finds drafts by text and events by text, status or type | [Search and filters](docs/user-guide.md#search-and-filters) |
 | Command menu | Opens pages, runs jobs and jumps to waiting drafts from the keyboard | [Command menu](docs/user-guide.md#command-menu-and-keyboard-keys) |
-| Fare check | Compares dispatch's fare with the calculated fare and flags a difference over 5% | [Read, approve and reject](docs/user-guide.md#read-approve-and-reject-drafts) |
+| Fare check | Compares dispatch's fare with the calculated fare and flags a difference over 5%. States no fare for an address it does not know | [Read, approve and reject](docs/user-guide.md#read-approve-and-reject-drafts) |
 | Invoice reminders | Drafts a letter and a Slack alert for invoices more than 30 days past due, until they are marked paid | [Overdue invoices](docs/user-guide.md#overdue-invoices) |
+| Cancellations and payments | Closes waiting letters when dispatch reports a trip cancelled or an invoice paid. Switch `Reservation.Cancelled` and `Invoice.Paid` on in the booking system or Zap | [Events and replay](docs/user-guide.md#events-and-replay) |
 | Events and replay | Shows what arrived, what happened to it, and processes an event again | [Events and replay](docs/user-guide.md#events-and-replay) |
 | Daily audit | Summarizes the last 24 hours as a Sheets row and a Slack message | [Workflows and daily audit](docs/user-guide.md#workflows-and-daily-audit) |
 | Knowledge | Edits what Claude is told before it writes, with version history | [Knowledge](docs/user-guide.md#knowledge-and-restoring-a-version) |
@@ -101,7 +102,7 @@ Press Ctrl+K, or Cmd+K on a Mac.
 
 | Overview | Drafts |
 | --- | --- |
-| ![Overview with drafts waiting for a decision](docs/media/overview.png) | ![A booking confirmation draft beside its decision panel](docs/media/drafts.png) |
+| ![Overview with drafts waiting for a decision](docs/media/overview.png) | ![A quote draft beside its decision panel](docs/media/drafts.png) |
 | **Operations** | **Events** |
 | ![Bookings, invoices, shifts and messages](docs/media/operations.png) | ![Events with their status and outcome](docs/media/events.png) |
 | **Workflows** | **Knowledge** |

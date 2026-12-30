@@ -78,6 +78,7 @@ The sidebar shows Slack as live only when both destinations have a webhook.
 | --- | --- | --- |
 | `DISPATCH_DRAFT_TO` | `dispatch@personalsedanservices.com` | Recipient of a booking draft with no passenger email, and copy on invoice reminders. |
 | `RESERVATIONS_PHONE` | `(702) 555-0140` | Phone number in drafts. |
+| `PAYMENT_INSTRUCTIONS` | empty | How to pay, in plain text of at most 500 characters; longer text is ignored. Written verbatim in reminders after "How to pay:". When empty, the letter asks the customer to call or reply, and the draft says that no payment instructions are set. |
 | `OPERATIONS_TIMEZONE` | `America/Los_Angeles` | Time zone for displayed times and for incoming times without an offset. |
 | `AR_ESCALATION_DAYS` | `30` | An invoice is escalated when days past due exceeds this. Smallest value 1. |
 | `AUDIT_LOOKBACK_HOURS` | `24` | Window the daily audit covers. Smallest value 1. |

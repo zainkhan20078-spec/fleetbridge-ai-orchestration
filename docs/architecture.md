@@ -16,17 +16,21 @@ One Next.js application and one Postgres database.
 | Console and API | [src/app](../src/app) | Pages and route handlers |
 | Pipeline | [pipeline.ts](../src/lib/pipeline.ts), [events.ts](../src/lib/events.ts) | Verify, store once, validate, route |
 | Pricing | [pricing.ts](../src/lib/pricing.ts) | Fare from the price table |
-| Workflows | [src/lib/workflows](../src/lib/workflows) | Booking confirmations (module A), invoice reminders (B), daily audit (C) |
+| Workflows | [src/lib/workflows](../src/lib/workflows) | Booking letters (module A), invoice reminders (B), daily audit (C) |
 | Writing | [src/lib/claude](../src/lib/claude) | Prompts, Claude client and templates |
 | Delivery | [src/lib/integrations](../src/lib/integrations) | Gmail drafts, Sheets rows, Slack webhooks |
 | Review | [reviews.ts](../src/lib/reviews.ts) | Records approve or reject |
-| Payment | [invoices.ts](../src/lib/invoices.ts) | Marks an invoice resolved, which ends reminders |
+| Payment | [invoices.ts](../src/lib/invoices.ts) | Marks an invoice resolved, from the console or `Invoice.Paid`, which ends reminders |
 
 ## Data flow
 
-**Booking** (`Quote.Requested`, `Reservation.Created`): verify signature, store the event, validate, calculate the fare, ask Claude for a letter, check the amounts in it, create a Gmail draft, record it as waiting for review.
+**Booking** (`Quote.Requested`, `Reservation.Created`): verify signature, store the event, validate, calculate the fare, ask Claude for a letter, check the amounts in it, create a Gmail draft, record it as waiting for review. If either address is not recognized, or the distance between them is unknown, the letter states no fare. No letter is a confirmation.
 
-**Invoice** (`Invoice.PastDue`): store and validate, update the invoice, and if it is past the threshold and not already claimed, write a reminder, create a draft and post a Slack alert. The overdue check does the same for stored invoices.
+**Cancellation** (`Reservation.Cancelled`): mark every booking with that reference cancelled and close its waiting letter.
+
+**Payment** (`Invoice.Paid`): mark the invoice resolved and close its waiting reminder, as the console button does. If a balance is still owed, record it instead and leave the invoice open. An older payment or past-due event never overwrites a later one.
+
+**Invoice** (`Invoice.PastDue`): store and validate, update the invoice, and if it is past the threshold and not already claimed, write a reminder, create a draft and post a Slack alert. The overdue check does the same for stored invoices, skipping any with nothing owed. A person can draft a new reminder after rejecting one; it replaces any reminder still waiting.
 
 **Shift** (`Shift.Completed`): store and validate, save the shift. The daily audit reads it later.
 
@@ -96,7 +100,7 @@ erDiagram
 | Failure | What happens |
 | --- | --- |
 | Bad or missing signature | 401, nothing stored |
-| Payload fails validation | Stored as failed, 422, not reprocessed on redelivery |
+| Payload fails validation | Stored as failed with the field problems, 422, not reprocessed on redelivery or offered for replay |
 | Processing throws | Stored as failed, 500, reprocessed on redelivery |
 | Process dies mid-event | The event stays `received`; a redelivery after 5 minutes takes it over |
 | Claude unreachable or returns an unusable draft | Timeout and backoff, then the template; the run is marked degraded |
