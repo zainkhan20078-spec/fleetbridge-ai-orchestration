@@ -1,12 +1,10 @@
 /**
  * GET  /api/knowledge — Claude Project knowledge artifacts + pricing guardrails.
- * PUT  /api/knowledge — update an artifact's XML (versioned, never destructive).
+ * PUT  /api/knowledge — replace an artifact's XML; the previous text is kept as a revision.
  */
-import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
-import { knowledgeDocuments } from "@/db/schema";
 import { fail, ok, readJson } from "@/lib/api";
+import { updateKnowledge } from "@/lib/knowledge";
 import { listKnowledge, listPricingRules } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -34,15 +32,7 @@ export async function PUT(request: Request): Promise<Response> {
     });
   }
 
-  const [updated] = await db
-    .update(knowledgeDocuments)
-    .set({
-      xmlContent: parsed.data.xmlContent,
-      version: sql`${knowledgeDocuments.version} + 1`,
-      updatedAt: new Date(),
-    })
-    .where(eq(knowledgeDocuments.slug, parsed.data.slug))
-    .returning();
+  const updated = await updateKnowledge(parsed.data.slug, parsed.data.xmlContent);
 
   if (!updated) return fail("not_found", `No knowledge artifact with slug "${parsed.data.slug}".`, 404);
   return ok({ ok: true, document: updated });

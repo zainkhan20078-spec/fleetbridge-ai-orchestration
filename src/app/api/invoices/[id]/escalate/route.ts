@@ -1,14 +1,14 @@
 /**
  * POST /api/invoices/:id/escalate
  *
- * Manual controller-initiated escalation. Runs Module B immediately for a single
+ * Manual controller-initiated escalation. Runs Invoice reminders immediately for a single
  * receivable. The policy gate still applies: invoices inside the grace window are
  * logged as skipped rather than escalated.
  */
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { invoices } from "@/db/schema";
-import { fail, ok } from "@/lib/api";
+import { fail, internalError, isUuid, ok } from "@/lib/api";
 import { runModuleB } from "@/lib/workflows/module-b";
 
 export const dynamic = "force-dynamic";
@@ -19,22 +19,22 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const { id } = await context.params;
+  if (!isUuid(id)) return fail("not_found", "Invoice not found.", 404);
   const [invoice] = await db.select().from(invoices).where(eq(invoices.id, id)).limit(1);
   if (!invoice) return fail("not_found", "Invoice not found.", 404);
+
+  if (invoice.status === "resolved") {
+    return fail("already_paid", "This invoice is already marked as paid.", 409);
+  }
 
   try {
     const result = await runModuleB({
       providerEventId: `manual-ar-${invoice.invoiceNumber}-${Date.now()}`,
       invoice,
-      relationshipYears: Math.max(1, new Date().getFullYear() - 2000),
       trigger: "manual",
     });
     return ok({ ok: true, ...result });
   } catch (error) {
-    return fail(
-      "escalation_failed",
-      error instanceof Error ? error.message : "Escalation failed.",
-      500,
-    );
+    return internalError("escalation_failed", "Escalation failed.", error);
   }
 }

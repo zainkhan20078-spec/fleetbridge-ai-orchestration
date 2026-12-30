@@ -12,17 +12,43 @@ const str = (key: string, fallback = ""): string => {
   return value === undefined || value === null || value.trim() === "" ? fallback : value.trim();
 };
 
-const num = (key: string, fallback: number): number => {
-  const parsed = Number(process.env[key]);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+const num = (key: string, fallback: number, min = 1): number => {
+  const raw = str(key);
+  // Number("") is 0, so an unset variable must not reach the parse.
+  if (raw === "") return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= min ? parsed : fallback;
 };
+
+export const APP = { name: "Liveryline" } as const;
+
+const isProduction = process.env.NODE_ENV === "production";
+const demoMode = str("DEMO_MODE").toLowerCase() === "true";
+
+export const SECURITY_CONFIG = {
+  isProduction,
+  demoMode,
+  consolePassword: str("CONSOLE_PASSWORD"),
+  sessionSecret: str("SESSION_SECRET"),
+  // The simulator writes sample events, which must not land in a real database.
+  simulatorEnabled: !isProduction || demoMode,
+} as const;
+
+const seedDemoData = str("SEED_DEMO_DATA").toLowerCase();
+
+export const SEED_CONFIG = {
+  demoData: seedDemoData ? seedDemoData === "true" : !isProduction || demoMode,
+} as const;
+
+export const DATABASE_CONFIG = {
+  poolMax: Math.floor(num("DATABASE_POOL_MAX", 10)),
+} as const;
 
 export const BRAND = {
   name: "Personal Sedan Services",
   shortName: "Personal Sedan",
   established: 2000,
   base: "Las Vegas, Nevada",
-  reservationsEmail: str("RESERVATIONS_FROM_EMAIL", "reservations@personalsedanservices.com"),
   dispatchEmail: str("DISPATCH_DRAFT_TO", "dispatch@personalsedanservices.com"),
   phone: str("RESERVATIONS_PHONE", "(702) 555-0140"),
   timezone: str("OPERATIONS_TIMEZONE", "America/Los_Angeles"),
@@ -30,16 +56,14 @@ export const BRAND = {
 
 export const LA_CONFIG = {
   webhookSecret: str("LIMO_ANYWHERE_WEBHOOK_SECRET"),
-  apiBaseUrl: str("LIMO_ANYWHERE_API_BASE_URL", "https://api.limoanywhere.com"),
-  apiKey: str("LIMO_ANYWHERE_API_KEY"),
 } as const;
 
 export const ANTHROPIC_CONFIG = {
   apiKey: str("ANTHROPIC_API_KEY"),
   model: str("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
-  maxTokens: num("CLAUDE_MAX_TOKENS", 1600),
+  maxTokens: num("CLAUDE_MAX_TOKENS", 2000),
   timeoutMs: num("CLAUDE_TIMEOUT_MS", 45_000),
-  maxRetries: num("CLAUDE_MAX_RETRIES", 3),
+  maxRetries: num("CLAUDE_MAX_RETRIES", 3, 0),
   baseBackoffMs: num("CLAUDE_BASE_BACKOFF_MS", 900),
   maxBackoffMs: num("CLAUDE_MAX_BACKOFF_MS", 20_000),
 } as const;

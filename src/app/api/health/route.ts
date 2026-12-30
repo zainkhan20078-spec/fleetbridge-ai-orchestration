@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { INTEGRATION_STATUS } from "@/lib/config";
+import { APP, INTEGRATION_STATUS } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export async function GET() {
     return Response.json(
       {
         ok: true,
-        service: "personal-sedan-automation",
+        service: APP.name.toLowerCase(),
         database: "reachable",
         integrations: INTEGRATION_STATUS,
         timestamp: new Date().toISOString(),

@@ -1,12 +1,15 @@
 /** GET /api/runs — workflow execution ledger. */
-import { ok } from "@/lib/api";
+import { ok, parseLimit } from "@/lib/api";
 import { listRuns } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 40), 1), 200);
-  const runs = await listRuns(limit);
+  const params = new URL(request.url).searchParams;
+  const runs = await listRuns({
+    limit: parseLimit(params.get("limit"), 40),
+    module: params.get("module") || undefined,
+    status: params.get("status") || undefined,
+  });
   return ok({ ok: true, count: runs.length, runs });
 }
