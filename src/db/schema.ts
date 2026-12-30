@@ -1,5 +1,5 @@
 /**
- * Personal Sedan Services — Automation & AI Orchestration schema.
+ * Automation and AI orchestration schema.
  *
  * Every inbound Limo Anywhere event is persisted before it is routed, which
  * gives the orchestration layer replayability, idempotency and an audit trail.
@@ -159,9 +159,16 @@ export const artifacts = pgTable(
     url: text("url"),
     mode: text("mode").notNull().default("simulated"), // live | simulated
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    reviewStatus: text("review_status").notNull().default("not_required"), // not_required | pending | approved | rejected
+    reviewNote: text("review_note"),
+    reviewedBy: text("reviewed_by"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("artifacts_created_at_idx").on(table.createdAt)],
+  (table) => [
+    index("artifacts_created_at_idx").on(table.createdAt),
+    index("artifacts_review_status_idx").on(table.reviewStatus),
+  ],
 );
 
 /** Deterministic pricing guardrails injected into every Claude prompt. */
@@ -202,6 +209,19 @@ export const knowledgeDocuments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("knowledge_documents_slug_idx").on(table.slug)],
+);
+
+/** Text replaced by each knowledge edit, so an earlier version can be restored. */
+export const knowledgeRevisions = pgTable(
+  "knowledge_revisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    version: integer("version").notNull(),
+    xmlContent: text("xml_content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("knowledge_revisions_slug_version_idx").on(table.slug, table.version)],
 );
 
 /** Structured output of the daily dispatch audit (Module C). */

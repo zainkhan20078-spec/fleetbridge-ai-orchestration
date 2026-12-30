@@ -6,5 +6,12 @@ node_modules/
 out/
 build/
 coverage/
+playwright-report/
+test-results/
+blob-report/
+.demo-data/
+*.log
 *.tsbuildinfo
 next-env.d.ts
+# Written by `next dev` for coding agents; it is not part of the project.
+AGENTS.md
