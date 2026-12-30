@@ -133,6 +133,7 @@ describe("accounts receivable", () => {
     const invoice = await invoiceRow("ext-900");
     const before = (await allDrafts()).length;
     expect((await runModuleB({ providerEventId: "c", invoice, trigger: "cron" })).status).toBe("skipped");
+    // Its letter still states the old figures, so it may be replaced.
     expect((await runModuleB({ providerEventId: "m", invoice, trigger: "manual" })).status).toBe("succeeded");
     expect(await allDrafts()).toHaveLength(before + 1);
   });

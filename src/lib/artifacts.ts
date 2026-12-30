@@ -34,8 +34,11 @@ export async function recordArtifact(input: {
   url: string | null;
   mode: "live" | "simulated";
   metadata?: Record<string, unknown>;
-}): Promise<ArtifactRecord> {
-  const [row] = await db
+  createdAt?: Date;
+},
+  executor: Pick<typeof db, "insert"> = db,
+): Promise<ArtifactRecord> {
+  const [row] = await executor
     .insert(artifacts)
     .values({
       runId: input.runId,
@@ -49,6 +52,7 @@ export async function recordArtifact(input: {
       mode: input.mode,
       reviewStatus: input.kind === "gmail_draft" ? "pending" : "not_required",
       metadata: input.metadata ?? {},
+      createdAt: input.createdAt,
     })
     .returning();
   return row;

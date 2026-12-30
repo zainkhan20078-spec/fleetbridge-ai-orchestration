@@ -41,7 +41,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
     key: "quote-sedan",
     label: "Quote: Executive Sedan, LAS arrival",
     description:
-      "Quote.Requested from Terminal 3 to the Wynn. The calculated fare matches the dispatch fare, so Booking confirmations drafts a clean confirmation.",
+      "Quote.Requested from Terminal 1 to the Wynn. The calculated fare matches the dispatch fare, so Booking letters drafts a clean quote.",
     eventType: "Quote.Requested",
     module: "A",
     build: () => ({
@@ -53,7 +53,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
         passenger_phone: "+1 702 555 0188",
         pickup_datetime: isoOffset(30),
         pickup_location: {
-          line1: "Harry Reid International Airport, Terminal 3",
+          line1: "Harry Reid International Airport, Terminal 1",
           city: "Las Vegas",
           state: "NV",
           postal_code: "89119",

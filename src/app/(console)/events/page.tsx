@@ -34,7 +34,7 @@ export default async function EventsPage({
     <div className="space-y-6">
       <PageHeader
         title="Events"
-        description="Everything received from dispatch, newest first. A failed event can be opened and replayed."
+        description="Everything received from dispatch, newest first. Open a failed event to see why it failed."
       />
 
       <Form

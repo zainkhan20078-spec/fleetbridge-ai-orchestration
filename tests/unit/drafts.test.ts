@@ -41,7 +41,7 @@ describe("guest letters", () => {
   it("states no amount when the vehicle has no rate", () => {
     const { letter } = scenario({ vehicle_type_requested: "Party Bus" });
     expect(letter.body).not.toContain("$");
-    expect(letter.body).toContain("Party Bus");
+    expect(letter.body).toContain("Vehicle: to be confirmed by our dispatch office");
   });
 
   it("does not invent a form of address", () => {
@@ -55,7 +55,7 @@ describe("model drafts", () => {
 
   it("accepts the deterministic letter and rejects any other amount or a missing total", () => {
     const { breakdown, letter } = scenario();
-    const schema = quoteDraftSchema(breakdown);
+    const schema = quoteDraftSchema(breakdown, "Quote.Requested");
     expect(breakdown.guardrail).toBe("match");
     expect(schema.safeParse(letter).success).toBe(true);
     expect(schema.safeParse(draft(`Total: $${breakdown.total - 10}`)).success).toBe(false);

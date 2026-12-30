@@ -84,7 +84,16 @@ export const SLACK_CONFIG = {
   dispatchChannel: str("SLACK_DISPATCH_CHANNEL", "#daily-dispatch-log"),
 } as const;
 
+/** Over the limit is treated as unset: a cut-off account number is worse than none. */
+const paymentInstructions = (): string => {
+  const value = str("PAYMENT_INSTRUCTIONS");
+  if (value.length <= 500) return value;
+  console.warn("[config] PAYMENT_INSTRUCTIONS is over 500 characters and is ignored.");
+  return "";
+};
+
 export const WORKFLOW_CONFIG = {
+  paymentInstructions: paymentInstructions(),
   arEscalationDays: num("AR_ESCALATION_DAYS", 30),
   cronSecret: str("CRON_SECRET"),
   draftSenderName: str("GMAIL_DRAFT_SENDER_NAME", "Personal Sedan Services Reservations"),

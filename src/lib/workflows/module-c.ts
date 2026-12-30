@@ -29,7 +29,7 @@ import {
 import { BRAND, SLACK_CONFIG, WORKFLOW_CONFIG } from "@/lib/config";
 import { recordArtifact } from "@/lib/artifacts";
 import { appendAuditRow } from "@/lib/integrations/google";
-import { buildDispatchAuditBlocks, escapeSlack, postSlackMessage, resolveChannel } from "@/lib/integrations/slack";
+import { anomalyLines, buildDispatchAuditBlocks, escapeSlack, postSlackMessage, resolveChannel } from "@/lib/integrations/slack";
 import { formatUsd } from "@/lib/pricing";
 import { formatDateTime, formatDay, localDateKey } from "@/lib/time";
 import { failRun, finishRun, loadKnowledgeContext, startRun, type RunMode } from "@/lib/workflows/shared";
@@ -69,7 +69,7 @@ export async function buildDispatchBatch(lookbackHours = WORKFLOW_CONFIG.auditLo
   const until = new Date();
   const arChannel = resolveChannel("ar");
 
-  const [comms, shiftRows, quoteCount, draftCount, arCount, failedCount, shiftTotals, commTotals] = await Promise.all([
+  const [comms, shiftRows, quoteCount, draftCount, arCount, failedCount, shiftTotals, commTotals, invalidCount] = await Promise.all([
     db
       .select()
       .from(communicationLogs)
@@ -113,6 +113,12 @@ export async function buildDispatchBatch(lookbackHours = WORKFLOW_CONFIG.auditLo
       })
       .from(communicationLogs)
       .where(and(gte(communicationLogs.receivedAt, since), inArray(communicationLogs.channel, ["email", "phone"]))),
+    db
+      .select({ value: count() })
+      .from(webhookEvents)
+      .where(
+        and(eq(webhookEvents.status, "failed"), eq(webhookEvents.routing, "invalid"), gte(webhookEvents.receivedAt, since)),
+      ),
   ]);
 
   return {
@@ -156,6 +162,7 @@ export async function buildDispatchBatch(lookbackHours = WORKFLOW_CONFIG.auditLo
       drafts_created: draftCount[0]?.value ?? 0,
       ar_escalations: arCount[0]?.value ?? 0,
       failed_events: failedCount[0]?.value ?? 0,
+      invalid_events: invalidCount[0]?.value ?? 0,
     },
   };
 }
@@ -260,7 +267,8 @@ export async function runModuleC(input: {
       },
     });
 
-    const executiveText = `Daily audit, ${auditDay}: ${audit.kpis.total_trips} trips, ${formatUsd(audit.kpis.revenue_estimate)}, tone ${audit.tone.score}/5, ${audit.anomalies.length} anomalies\n${audit.executive_summary}`;
+    const problems = anomalyLines(audit.anomalies);
+    const executiveText = `Daily audit, ${auditDay}: ${audit.kpis.total_trips} trips, ${formatUsd(audit.kpis.revenue_estimate)}, tone ${audit.tone.score}/5, ${audit.anomalies.length} anomalies\n${[audit.executive_summary, ...problems].join("\n")}`;
 
     const slack = await postSlackMessage({
       target: "dispatch",
@@ -272,6 +280,7 @@ export async function runModuleC(input: {
         toneScore: audit.tone.score.toFixed(1),
         responseGrade: audit.response_time.grade,
         anomalies: audit.anomalies.length,
+        anomalyLines: problems,
         summary: audit.executive_summary,
         sheetReference: sheetsArtifact.reference,
       }),

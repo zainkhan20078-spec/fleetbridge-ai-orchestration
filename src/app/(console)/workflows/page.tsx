@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Workflows" };
 const WORKFLOWS = [
   {
     module: "A",
-    summary: "Writes a confirmation for each new booking, with the fare worked out by the console.",
+    summary: "Writes a letter for each quote or booking request, with the fare worked out by the console.",
     starts: "A quote request or new reservation arrives.",
     produces: "A Gmail draft that waits for your decision. It is never sent.",
     fails: "If Claude cannot be reached, a template is used. If the run fails, the event is marked failed and can be replayed.",

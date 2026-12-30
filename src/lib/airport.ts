@@ -3,6 +3,8 @@
  * rate, the airport fee and the arrival instructions in guest letters.
  */
 
+import { isOutsideValley } from "@/lib/places";
+
 // Case-sensitive: "las" is part of "Las Vegas" and "Dallas". The lookahead covers all-caps addresses.
 const LAS_CODE = /\bLAS\b(?!\s+VEGAS)/;
 
@@ -10,4 +12,6 @@ const LAS_CODE = /\bLAS\b(?!\s+VEGAS)/;
 const LAS_NAMES =
   /\b(?:harry reid|mccarran|(?<!north )las vegas (?:international |intl\.? )?airport|las airport|terminal [13])\b/i;
 
-export const isLasAirport = (address: string): boolean => LAS_CODE.test(address) || LAS_NAMES.test(address);
+// The town check keeps "Terminal 1" at another city's airport from reading as LAS.
+export const isLasAirport = (address: string): boolean =>
+  !isOutsideValley(address) && (LAS_CODE.test(address) || LAS_NAMES.test(address));

@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import { ActionButton } from "@/components/action-button";
+import { draftChecks } from "@/components/name-board";
 import { ReviewForm } from "@/components/review-form";
 import { formatDateTime, formatFullDateTime, StatusPill } from "@/components/ui";
 import { formatUsd } from "@/lib/pricing";
-import type { ArtifactRow } from "@/lib/queries";
+import type { ArtifactRow, getDraftContext } from "@/lib/queries";
 
 type Metadata = Record<string, unknown>;
 
 const text = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
 
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
+
+type DraftContext = Awaited<ReturnType<typeof getDraftContext>> | null;
 
 /** Lets a long address wrap after "@" or a dot instead of in the middle of a word. */
 function Address({ value }: { value: string }) {
@@ -91,21 +95,120 @@ function HowMade({ artifact }: { artifact: ArtifactRow }) {
   );
 }
 
-function Decision({ artifact, doneHref }: { artifact: ArtifactRow; doneHref: string }) {
-  const data = (artifact.metadata ?? {}) as Metadata;
-  const fare =
-    fareDifference(data) ??
-    (data.guardrail === "match" ? "Fare matches" : data.guardrail === "review" ? "Check the fare" : null);
-  const reason = data.guardrail === "review" ? text(data.reviewReason) : null;
-  const written = list(data.riskFlags);
-  // Claude writes its own flags, so the calculated reason may be missing from them.
-  const flags = reason && !written.some((flag) => flag.includes(reason)) ? [reason, ...written] : written;
+/** Whether a waiting reminder should be replaced instead of approved. */
+const isOutdated = (artifact: ArtifactRow, context: DraftContext): boolean =>
+  artifact.reviewStatus === "pending" && context?.invoice?.outdated === true;
 
-  if (artifact.reviewStatus !== "pending") {
-    const decided = artifact.reviewStatus === "approved" || artifact.reviewStatus === "rejected";
-    return (
-      <section aria-label="Decision" className="panel p-4" role="status">
-        {decided ? (
+/** Why an approved letter should not go out as it stands. */
+function overtaken(artifact: ArtifactRow, context: DraftContext): string[] {
+  if (artifact.reviewStatus !== "approved") return [];
+  const invoice = context?.invoice;
+  const stated = (artifact.metadata as Metadata | null)?.balanceDue;
+  return [
+    context?.tripCancelled
+      ? "This trip was cancelled after the letter was approved. If the letter was sent, tell the customer."
+      : null,
+    invoice?.paid ? "This invoice was paid after the letter was approved. Do not send the letter." : null,
+    invoice && !invoice.paid && typeof stated === "number" && stated !== invoice.balanceDue
+      ? `The balance is now ${formatUsd(invoice.balanceDue)}; this letter says ${formatUsd(stated)}. Do not send it as it is.`
+      : null,
+  ].filter((warning) => warning !== null);
+}
+
+/** What has changed since the letter was written. */
+function SinceWritten({ artifact, context }: { artifact: ArtifactRow; context: DraftContext }) {
+  const data = (artifact.metadata ?? {}) as Metadata;
+  const invoice = context?.invoice;
+  const outdated = isOutdated(artifact, context);
+  const rejected = artifact.reviewStatus === "rejected" && artifact.reviewedBy !== "system";
+
+  return (
+    <div className="since-written space-y-3">
+      {overtaken(artifact, context).map((warning) => (
+        <p key={warning} className="rounded-md bg-lamp-wash p-3 text-sm font-semibold text-lamp-ink">
+          {warning}
+        </p>
+      ))}
+      {invoice && outdated ? (
+        <p className="rounded-md bg-lamp-wash p-3 text-sm font-semibold text-lamp-ink">
+          This letter is out of date. It says {String(data.daysPastDue)} days and{" "}
+          {formatUsd(data.balanceDue as number | null)}; the invoice is now {invoice.daysPastDue} days and{" "}
+          {formatUsd(invoice.balanceDue)}.
+        </p>
+      ) : null}
+      {invoice ? (
+        <div className="flex flex-wrap items-start gap-2 [&>.btn]:w-full">
+          <ActionButton
+            action={{ type: "escalate", invoiceId: invoice.id, again: true }}
+            label="Draft new reminder"
+            busyLabel="Drafting"
+            variant={outdated ? "primary" : "secondary"}
+            available={(outdated && invoice.balanceDue > 0) || (rejected && invoice.canRedraft)}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Checks({ artifact }: { artifact: ArtifactRow }) {
+  const data = (artifact.metadata ?? {}) as Metadata;
+  const { heading, problems, notes } = draftChecks(data);
+  // The reason already gives both amounts, except on drafts written before reasons were listed.
+  const said = Array.isArray(data.reviewReasons) && problems.some((problem) => problem.startsWith("Dispatch quoted"));
+  const difference = said ? null : fareDifference(data);
+  const fare = difference ?? (data.guardrail === "match" ? "Fare matches" : null);
+
+  return (
+    <>
+      {heading ? (
+        <div role="group" aria-labelledby="check-heading" className="rounded-md bg-lamp-wash p-3 text-sm text-lamp-ink">
+          <h3 id="check-heading" className="text-[15px] font-bold">
+            {heading}
+          </h3>
+          {difference ? <p className="mt-2 font-semibold">{difference}</p> : null}
+          {problems.length > 0 ? (
+            <ul className="mt-2 list-disc space-y-2.5 pl-5">
+              {problems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : fare ? (
+        <p className="rounded-md bg-page p-3 text-sm font-bold">{fare}</p>
+      ) : null}
+      {notes.map((note) => (
+        <p key={note} className="text-sm">
+          {note}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/**
+ * One panel whatever the decision, so the result of drafting a new reminder stays on screen after the old
+ * letter is closed.
+ */
+function Decision({ artifact, context, doneHref }: { artifact: ArtifactRow; context: DraftContext; doneHref: string }) {
+  const pending = artifact.reviewStatus === "pending";
+  const decided = artifact.reviewStatus === "approved" || artifact.reviewStatus === "rejected";
+  const replaceable = isOutdated(artifact, context) && (context?.invoice?.balanceDue ?? 0) > 0;
+
+  return (
+    <section
+      aria-label={pending ? undefined : "Decision"}
+      aria-labelledby={pending ? "decision-heading" : undefined}
+      role={pending ? undefined : "status"}
+      className="panel flex flex-col gap-3 p-4"
+    >
+      <div>
+        {pending ? (
+          <h2 id="decision-heading" className="text-lg font-bold">
+            Your decision
+          </h2>
+        ) : decided ? (
           <>
             <h2 className="text-lg font-bold">
               {artifact.reviewedBy === "system"
@@ -116,50 +219,44 @@ function Decision({ artifact, doneHref }: { artifact: ArtifactRow; doneHref: str
             </h2>
             <p className="mt-1 text-sm text-slate">{formatDateTime(artifact.reviewedAt)}</p>
             {artifact.reviewNote ? <p className="mt-2 whitespace-pre-wrap break-words">{artifact.reviewNote}</p> : null}
-            {artifact.reviewStatus === "approved" ? (
+            {artifact.reviewStatus === "approved" && overtaken(artifact, context).length === 0 ? (
               <p className="mt-2 text-sm text-slate">The email has not been sent. Send it from Gmail.</p>
             ) : null}
           </>
         ) : (
           <p className="text-slate">This draft did not need a decision.</p>
         )}
-      </section>
-    );
-  }
-
-  return (
-    <section aria-labelledby="decision-heading" className="panel space-y-3 p-4">
-      <h2 id="decision-heading" className="text-lg font-bold">
-        Your decision
-      </h2>
-      {fare || flags.length > 0 ? (
-        <div
-          className={`rounded-md p-3 text-sm ${data.guardrail === "review" ? "bg-lamp-wash text-lamp-ink" : "bg-page text-ink"}`}
-        >
-          {fare ? <p className="font-bold">{fare}</p> : null}
-          {flags.length > 0 ? (
-            <ul className="mt-1 space-y-1">
-              {flags.map((flag) => (
-                <li key={flag}>{flag}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+      </div>
+      <SinceWritten artifact={artifact} context={context} />
+      {pending ? <Checks artifact={artifact} /> : null}
+      <ReviewForm artifactId={artifact.id} doneHref={doneHref} secondary={replaceable} pending={pending} />
+      {pending ? (
+        <>
+          <p className="text-sm text-slate">
+            Approving records your decision. It does not send the email. Send it from Gmail.
+          </p>
+          {artifact.url ? (
+            <a href={artifact.url} target="_blank" rel="noreferrer" className="link text-sm">
+              Open in Gmail
+            </a>
+          ) : (
+            <p className="text-sm text-slate">Simulated: this draft is not in a Gmail mailbox.</p>
+          )}
+        </>
       ) : null}
-      <ReviewForm artifactId={artifact.id} doneHref={doneHref} />
-      <p className="text-sm text-slate">Approving records your decision. It does not send the email. Send it from Gmail.</p>
-      {artifact.url ? (
-        <a href={artifact.url} target="_blank" rel="noreferrer" className="link text-sm">
-          Open in Gmail
-        </a>
-      ) : (
-        <p className="text-sm text-slate">Simulated: this draft is not in a Gmail mailbox.</p>
-      )}
     </section>
   );
 }
 
-export function DraftDetail({ artifact, doneHref }: { artifact: ArtifactRow; doneHref: string }) {
+export function DraftDetail({
+  artifact,
+  context,
+  doneHref,
+}: {
+  artifact: ArtifactRow;
+  context: DraftContext;
+  doneHref: string;
+}) {
   if (artifact.kind === "gmail_draft") {
     const data = (artifact.metadata ?? {}) as Metadata;
     // One letter split in two, so the decision can sit between heading and body on a phone.
@@ -176,7 +273,7 @@ export function DraftDetail({ artifact, doneHref }: { artifact: ArtifactRow; don
           </dl>
         </div>
         <div className="space-y-4 max-lg:my-3 lg:order-1 lg:mb-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mb-0">
-          <Decision artifact={artifact} doneHref={doneHref} />
+          <Decision artifact={artifact} context={context} doneHref={doneHref} />
           <div className="max-lg:hidden">
             <HowMade artifact={artifact} />
           </div>

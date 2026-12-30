@@ -22,6 +22,8 @@ export async function arEscalationSweep(trigger: Trigger = "cron"): Promise<Resp
     .where(
       and(
         gt(invoices.daysPastDue, threshold),
+        // Nothing owed is not overdue.
+        gt(invoices.balanceDue, "0"),
         ne(invoices.status, "escalated"),
         ne(invoices.status, "resolved"),
       ),

@@ -3,26 +3,30 @@ import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { EventSimulator } from "@/components/event-simulator";
 import { EventsTable } from "@/components/events-table";
+import { FOLLOW_UPS } from "@/components/labels";
 import { NameBoard } from "@/components/name-board";
 import { TableScroll } from "@/components/table-scroll";
 import { Empty, FigureStrip, PageHeader, Panel, StatusPill } from "@/components/ui";
 import { SECURITY_CONFIG } from "@/lib/config";
 import { DEMO_SCENARIOS } from "@/lib/demo";
 import { formatUsd } from "@/lib/pricing";
-import { getDashboardMetrics, listArtifacts, listEvents, listInvoices } from "@/lib/queries";
+import { getDashboardMetrics, getFollowUps, listArtifacts, listEvents, listInvoices } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview" };
 
 export default async function OverviewPage() {
-  const [metrics, events, oldest, invoices] = await Promise.all([
+  const [metrics, events, oldest, invoices, followUps] = await Promise.all([
     getDashboardMetrics(),
     listEvents({ limit: 8 }),
     listArtifacts({ reviewStatus: "pending", order: "oldest", limit: 3 }),
     listInvoices(),
+    getFollowUps(),
   ]);
 
-  const overdue = invoices.filter((invoice) => invoice.daysPastDue > 0 && invoice.status !== "resolved").slice(0, 5);
+  const overdue = invoices
+    .filter((invoice) => invoice.daysPastDue > 0 && Number(invoice.balanceDue) > 0 && invoice.status !== "resolved")
+    .slice(0, 5);
   const waiting = metrics.pendingReview;
 
   return (
@@ -63,6 +67,29 @@ export default async function OverviewPage() {
           </ul>
         )}
       </section>
+
+      {followUps.length > 0 ? (
+        <section aria-labelledby="follow-heading" className="rounded-md bg-lamp-wash p-5 text-lamp-ink">
+          <h2 id="follow-heading" className="text-lg font-bold">
+            Already approved, now out of date
+          </h2>
+          <ul className="mt-2 divide-y divide-lamp/40">
+            {followUps.map((item) => (
+              <li key={item.artifactId} className="flex flex-wrap items-center gap-x-4">
+                <span className="min-w-0 break-words font-bold">{item.name}</span>
+                <span>{FOLLOW_UPS[item.reason]}</span>
+                <Link
+                  href={`/outbox?artifact=${item.artifactId}`}
+                  aria-label={`Open letter for ${item.name}`}
+                  className="link ml-auto inline-flex min-h-11 items-center"
+                >
+                  Open letter
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <FigureStrip
         items={[

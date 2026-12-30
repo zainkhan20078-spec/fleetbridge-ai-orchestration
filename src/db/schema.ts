@@ -30,7 +30,7 @@ export const webhookEvents = pgTable(
     transport: text("transport").notNull().default("native"), // native | zapier
     signatureStatus: text("signature_status").notNull().default("unverified"),
     status: text("status").notNull().default("received"), // received | processed | failed | skipped | duplicate
-    routing: text("routing").notNull().default("none"), // module-a | module-b | module-c | shift-ingest | none
+    routing: text("routing").notNull().default("none"), // module-a | module-b | module-c | shift-ingest | booking-cancelled | invoice-paid | invoice-part-paid | superseded | no-match | none
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     normalized: jsonb("normalized").$type<Record<string, unknown>>(),
     error: text("error"),
@@ -67,7 +67,7 @@ export const reservations = pgTable(
     passengers: integer("passengers").notNull().default(1),
     flightNumber: text("flight_number"),
     tripType: text("trip_type").notNull().default("transfer"),
-    status: text("status").notNull().default("quoted"), // quoted | quote_drafted | needs_review
+    status: text("status").notNull().default("quoted"), // quoted | quote_drafted | needs_review | cancelled
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("reservations_created_at_idx").on(table.createdAt)],

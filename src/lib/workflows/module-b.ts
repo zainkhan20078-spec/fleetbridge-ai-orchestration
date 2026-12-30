@@ -10,9 +10,9 @@
  *
  * An escalated invoice is re-drafted only on a request for that invoice; a resolved one never is.
  */
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { invoices } from "@/db/schema";
+import { artifacts, invoices, workflowRuns } from "@/db/schema";
 import { runClaudeJson } from "@/lib/claude/client";
 import { fallbackArDraft } from "@/lib/claude/fallbacks";
 import {
@@ -22,7 +22,14 @@ import {
   type ArEscalationDraft,
 } from "@/lib/claude/prompts";
 import { BRAND, WORKFLOW_CONFIG } from "@/lib/config";
-import { closePendingReminders } from "@/lib/invoices";
+import {
+  REMINDER_EXISTS,
+  closePendingReminders,
+  isReminderFor,
+  markInvoicePaid,
+  mayDraftOnRequest,
+  wasPaidBeforehand,
+} from "@/lib/invoices";
 import { artifactUrl, recordArtifact } from "@/lib/artifacts";
 import type { NormalizedInvoiceEvent } from "@/lib/events";
 import { createGmailDraft } from "@/lib/integrations/google";
@@ -35,12 +42,76 @@ import {
 import { formatUsd } from "@/lib/pricing";
 import { failRun, finishRun, loadKnowledgeContext, skipRun, startRun, type RunMode } from "@/lib/workflows/shared";
 
+const NO_PAYMENT_DETAILS = "No payment instructions are set, so this letter does not say how to pay.";
+const NOTE_NOT_APPLIED =
+  "The last reminder was rejected and this template cannot act on the note. Edit the letter before you send it.";
+
+/** How long a running draft holds its invoice; after that its worker is assumed dead. */
+const CLAIM_MS = 5 * 60 * 1000;
+
+/**
+ * Reserves the invoice for this run before any letter is written, or says why
+ * not. The row lock makes simultaneous requests decide one after the other.
+ */
+const claimInvoice = (invoiceId: string, runId: string, requested: boolean): Promise<string | null> =>
+  db.transaction(async (tx) => {
+    const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).for("update");
+    if (!invoice) return "The invoice no longer exists.";
+
+    const [drafting] = await tx
+      .select({ id: workflowRuns.id })
+      .from(workflowRuns)
+      .where(
+        and(
+          eq(workflowRuns.module, "B"),
+          eq(workflowRuns.status, "running"),
+          ne(workflowRuns.id, runId),
+          gt(workflowRuns.startedAt, new Date(Date.now() - CLAIM_MS)),
+          sql`${workflowRuns.output}->>'invoiceId' = ${invoiceId}`,
+        ),
+      )
+      .limit(1);
+    if (drafting) return REMINDER_EXISTS;
+
+    if (requested) {
+      const reminders = await tx
+        .select()
+        .from(artifacts)
+        .where(isReminderFor([invoiceId]))
+        .orderBy(desc(artifacts.createdAt));
+      if (!mayDraftOnRequest(invoice, reminders)) return REMINDER_EXISTS;
+    } else {
+      const moved = await tx
+        .update(invoices)
+        .set({ status: "escalated" })
+        .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "tracked")))
+        .returning({ id: invoices.id });
+      if (moved.length === 0) return "already escalated";
+    }
+
+    await tx.update(workflowRuns).set({ output: { invoiceId } }).where(eq(workflowRuns.id, runId));
+    return null;
+  });
+
+/** The note on the newest reminder, when a person rejected it. */
+const rejectionNote = async (invoiceId: string): Promise<string | null> => {
+  const [last] = await db
+    .select()
+    .from(artifacts)
+    .where(isReminderFor([invoiceId]))
+    .orderBy(desc(artifacts.createdAt))
+    .limit(1);
+  return last?.reviewStatus === "rejected" && last.reviewedBy !== "system" ? last.reviewNote : null;
+};
+
 export type ModuleBResult = {
   runId: string;
   status: "succeeded" | "skipped";
   mode: RunMode;
   summary: string;
   draft?: ArEscalationDraft;
+  /** A request turned down because a reminder exists or is being written. */
+  refused?: boolean;
 };
 
 export async function runModuleB(input: {
@@ -79,19 +150,14 @@ export async function runModuleB(input: {
     return skip(`Invoice ${invoiceNumber} has no balance due. No letter drafted.`);
   }
 
-  // Claimed before drafting, so two concurrent events cannot both produce a letter.
-  let claimed = false;
-  if (!(input.reescalate ?? input.trigger === "manual")) {
-    const rows = await db
-      .update(invoices)
-      .set({ status: "escalated" })
-      .where(and(eq(invoices.id, input.invoice.id), eq(invoices.status, "tracked")))
-      .returning({ id: invoices.id });
-    if (rows.length === 0) {
-      return skip(`Invoice ${invoiceNumber} is already escalated. No new letter drafted.`);
-    }
-    claimed = true;
+  // Claimed before drafting, so two concurrent requests cannot both produce a letter.
+  const requested = input.reescalate ?? input.trigger === "manual";
+  const refusal = await claimInvoice(input.invoice.id, run.id, requested);
+  if (refusal) {
+    if (!requested) return skip(`Invoice ${invoiceNumber} is already escalated. No new letter drafted.`);
+    return { ...(await skip(refusal)), refused: true };
   }
+  const claimed = !requested;
 
   let drafted = false;
   try {
@@ -102,6 +168,8 @@ export async function runModuleB(input: {
       balanceDue: Number.parseFloat(input.invoice.balanceDue),
       daysPastDue: input.invoice.daysPastDue,
       dueDate: input.invoice.dueDate ? input.invoice.dueDate.toISOString() : null,
+      paymentInstructions: WORKFLOW_CONFIG.paymentInstructions || null,
+      reviewerNote: await rejectionNote(input.invoice.id),
     };
 
     const knowledge = await loadKnowledgeContext();
@@ -124,7 +192,11 @@ export async function runModuleB(input: {
       cc: BRAND.dispatchEmail,
     });
 
-    const draftArtifact = await recordArtifact({
+    const riskFlags = receipt.reviewerNote && meta.mode !== "live" ? [NOTE_NOT_APPLIED] : [];
+    // Not a warning on each letter: with the setting empty every reminder would be flagged.
+    const notes = receipt.paymentInstructions ? [] : [NO_PAYMENT_DETAILS];
+
+    const reminder: Parameters<typeof recordArtifact>[0] = {
       runId: run.id,
       kind: "gmail_draft",
       provider: "google",
@@ -144,22 +216,39 @@ export async function runModuleB(input: {
         daysPastDue: receipt.daysPastDue,
         recipient: input.invoice.billingContactEmail,
         recommendedActions: draft.recommended_actions ?? [],
+        riskFlags,
+        notes,
         claudeMode: meta.mode,
         model: meta.model,
         inputTokens: meta.inputTokens,
         outputTokens: meta.outputTokens,
       },
-    });
+    };
 
-    drafted = true;
-    const escalated = await db
-      .update(invoices)
-      .set({ status: "escalated", lastEventAt: new Date() })
+    // The row lock makes simultaneous requests queue, so only the later letter stays pending.
+    const draftArtifact = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ status: invoices.status })
+        .from(invoices)
+        .where(eq(invoices.id, input.invoice.id))
+        .for("update");
       // A payment recorded while the letter was being drafted wins.
-      .where(and(eq(invoices.id, input.invoice.id), ne(invoices.status, "resolved")))
-      .returning({ id: invoices.id });
-    // That payment came before this draft existed, so it could not close it.
-    if (escalated.length === 0) await closePendingReminders(db, input.invoice.id);
+      const paid = row?.status === "resolved";
+      if (!paid) {
+        await closePendingReminders(tx, input.invoice.id, "Closed automatically: replaced by a newer reminder.");
+      }
+      const artifact = await recordArtifact({ ...reminder, createdAt: new Date() }, tx);
+      // That payment came before this draft existed, so it could not close it.
+      if (paid) await closePendingReminders(tx, input.invoice.id);
+      else {
+        await tx
+          .update(invoices)
+          .set({ status: "escalated", lastEventAt: new Date() })
+          .where(eq(invoices.id, input.invoice.id));
+      }
+      return artifact;
+    });
+    drafted = true;
 
     const alertText = `AR reminder: ${input.invoice.corporateName}, invoice ${input.invoice.invoiceNumber}, ${formatUsd(receipt.balanceDue)}, ${receipt.daysPastDue} days past due (${draft.escalation_level}). Draft: ${draft.subject}`;
 
@@ -214,6 +303,8 @@ export async function runModuleB(input: {
         daysPastDue: receipt.daysPastDue,
         recipient: receipt.billingContactEmail,
         recommendedActions: draft.recommended_actions ?? [],
+        riskFlags,
+        notes,
         draftReference: delivery.reference,
         slackReference,
         draftArtifactId: draftArtifact.id,
@@ -243,6 +334,10 @@ export async function upsertInvoice(invoice: NormalizedInvoiceEvent): Promise<ty
     daysPastDue: invoice.daysPastDue,
     dueDate: invoice.dueDate ? new Date(invoice.dueDate) : null,
   };
+  const [known] = await db
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(eq(invoices.externalId, invoice.externalId));
   const [row] = await db
     .insert(invoices)
     .values({ ...fields, externalId: invoice.externalId, status: "tracked" })
@@ -252,5 +347,10 @@ export async function upsertInvoice(invoice: NormalizedInvoiceEvent): Promise<ty
       set: { ...fields, dueDate: sql`coalesce(excluded.due_date, ${invoices.dueDate})`, lastEventAt: new Date() },
     })
     .returning();
+  // Payment and past-due events can arrive in either order.
+  if (!known && (await wasPaidBeforehand(row))) {
+    const paid = await markInvoicePaid(row.id);
+    return paid.ok ? paid.invoice : { ...row, status: "resolved" };
+  }
   return row;
 }

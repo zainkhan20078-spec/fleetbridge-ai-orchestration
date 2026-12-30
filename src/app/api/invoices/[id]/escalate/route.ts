@@ -3,7 +3,8 @@
  *
  * Manual controller-initiated escalation. Runs Invoice reminders immediately for a single
  * receivable. The policy gate still applies: invoices inside the grace window are
- * logged as skipped rather than escalated.
+ * logged as skipped rather than escalated. An existing reminder is replaced only
+ * when it was rejected or is out of date.
  */
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -33,6 +34,7 @@ export async function POST(
       invoice,
       trigger: "manual",
     });
+    if (result.refused) return fail("reminder_exists", result.summary, 409);
     return ok({ ok: true, ...result });
   } catch (error) {
     return internalError("escalation_failed", "Escalation failed.", error);

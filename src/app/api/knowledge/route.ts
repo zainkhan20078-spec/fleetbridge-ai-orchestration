@@ -24,7 +24,12 @@ export async function PUT(request: Request): Promise<Response> {
   const body = await readJson(request);
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) {
-    return fail("invalid_payload", "slug and xmlContent are required.", 422, {
+    const short = parsed.error.issues.some((issue) => issue.path[0] === "xmlContent" && issue.code === "too_small");
+    const message =
+      short && typeof body?.xmlContent === "string"
+        ? "The text must be at least 40 characters."
+        : "slug and xmlContent are required.";
+    return fail("invalid_payload", message, 422, {
       issues: parsed.error.issues.map((issue) => ({
         path: issue.path.join("."),
         message: issue.message,

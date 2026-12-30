@@ -54,9 +54,11 @@ export async function GET(): Promise<Response> {
         : "No LIMO_ANYWHERE_WEBHOOK_SECRET configured; signatures are recorded as unverified.",
     idempotency: "Unique constraint on (source, event_id). Re-deliveries return 200 with the original event row.",
     routing: {
-      "Quote.Requested": "Booking confirmations",
-      "Reservation.Created": "Booking confirmations",
+      "Quote.Requested": "Booking letters",
+      "Reservation.Created": "Booking letters",
+      "Reservation.Cancelled": "Marks the trip cancelled and closes its unreviewed letter",
       "Invoice.PastDue": `Invoice reminders, once more than ${WORKFLOW_CONFIG.arEscalationDays} days past due`,
+      "Invoice.Paid": "Marks the invoice paid and closes its unreviewed reminder",
       "Shift.Completed": "Recorded for the next Daily audit",
     },
   });

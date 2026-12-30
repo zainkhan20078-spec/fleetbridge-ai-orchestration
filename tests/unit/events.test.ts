@@ -12,9 +12,8 @@ const quoteOf = (payload: Record<string, unknown>) => {
 
 describe("event type", () => {
   it.each([
-    "Reservation.Cancelled",
     "Reservation.Updated",
-    "Invoice.Paid",
+    "Invoice.Voided",
     "Quote.Expired",
     "Shift.Started",
   ])("rejects %s", (type) => {
@@ -26,6 +25,8 @@ describe("event type", () => {
     ["Reservation.Created", "Reservation.Created"],
     ["invoice-past-due", "Invoice.PastDue"],
     ["shift.complete", "Shift.Completed"],
+    ["Reservation.Canceled", "Reservation.Cancelled"],
+    ["invoice_payment_received", "Invoice.Paid"],
   ])("accepts the alias %s", (raw, expected) => {
     expect(typed(raw)).toBe(expected);
   });

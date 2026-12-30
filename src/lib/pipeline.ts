@@ -13,7 +13,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { artifacts, reservations, shifts, webhookEvents } from "@/db/schema";
+import { artifacts, invoices, reservations, shifts, webhookEvents } from "@/db/schema";
 import { LA_CONFIG, WORKFLOW_CONFIG } from "@/lib/config";
 import {
   EventValidationError,
@@ -25,6 +25,8 @@ import {
   type WebhookEnvelope,
 } from "@/lib/events";
 import { calculateQuote, getPricingRules } from "@/lib/pricing";
+import { applyPayment, isSuperseded, supersededSummary } from "@/lib/invoices";
+import { EARLIER_CANCELLATION, cancelTrip, cancelledBefore, settleTrip } from "@/lib/trips";
 import { runModuleA } from "@/lib/workflows/module-a";
 import { runModuleB, upsertInvoice } from "@/lib/workflows/module-b";
 
@@ -62,6 +64,12 @@ export function verifySignature(rawBody: string, headers: Headers): SignatureSta
 const toJsonRecord = (value: unknown): Record<string, unknown> =>
   JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 
+/** What the console shows for a rejected event: each field and what is wrong with it. */
+const fieldProblems = (error: EventValidationError): string =>
+  error.issues
+    .map(({ path, message }) => `${path}: ${/received undefined/.test(message) ? "Is missing." : message}`)
+    .join("; ");
+
 const SOURCE = "limo-anywhere";
 
 /** How long a `received` event is assumed to still have a worker on it. */
@@ -73,11 +81,17 @@ const persistQuote = async (
 ): Promise<string> => {
   // A retry must not repeat whatever the failed attempt already completed.
   const [draft] = await db
-    .select({ id: artifacts.id })
+    .select({ id: artifacts.id, metadata: artifacts.metadata })
     .from(artifacts)
     .where(and(eq(artifacts.kind, "gmail_draft"), sql`${artifacts.metadata}->>'providerEventId' = ${providerEventId}`))
     .limit(1);
-  if (draft) return `Quote draft for ${normalized.passengerName} already exists.`;
+  if (draft) {
+    const rowId = draft.metadata?.reservationRowId;
+    if (typeof rowId === "string") await settleTrip(rowId, providerEventId);
+    return `A letter for ${normalized.passengerName} already exists.`;
+  }
+
+  const rebooked = normalized.externalId ? await cancelledBefore(normalized.externalId, providerEventId) : false;
 
   const rules = await getPricingRules();
   const breakdown = calculateQuote(
@@ -88,6 +102,7 @@ const persistQuote = async (
       tripType: normalized.tripType,
       quotedFare: normalized.quotedFare,
       passengers: normalized.passengers,
+      extraReasons: rebooked ? [EARLIER_CANCELLATION] : [],
     },
     rules,
   );
@@ -137,26 +152,48 @@ const persistQuote = async (
 const route = async (
   normalized: NormalizedEvent,
   providerEventId: string,
-): Promise<{ routed: string; summary: string }> => {
+): Promise<{ routed: string; summary: string; matched?: Record<string, string> }> => {
   if (normalized.kind === "quote") {
     return { routed: "module-a", summary: await persistQuote(normalized, providerEventId) };
   }
 
   if (normalized.kind === "invoice") {
+    const [known] = await db.select().from(invoices).where(eq(invoices.externalId, normalized.externalId));
+    if (known && (await isSuperseded(known, providerEventId))) {
+      return { routed: "superseded", summary: supersededSummary(known.invoiceNumber), matched: { invoiceRowId: known.id } };
+    }
     const invoice = await upsertInvoice(normalized);
+    const matched = { invoiceRowId: invoice.id };
     // A paid invoice also goes to Module B, so that a skipped run records why nothing was drafted.
     if (invoice.status === "resolved" || invoice.daysPastDue > WORKFLOW_CONFIG.arEscalationDays) {
       const result = await runModuleB({ providerEventId, invoice, trigger: "webhook" });
-      return { routed: result.status === "skipped" ? "ar-monitor" : "module-b", summary: result.summary };
+      return { routed: result.status === "skipped" ? "ar-monitor" : "module-b", summary: result.summary, matched };
     }
     return {
       routed: "ar-monitor",
+      matched,
       summary: `${invoice.corporateName}: invoice ${invoice.invoiceNumber} tracked at ${invoice.daysPastDue} days past due.`,
     };
   }
 
+  if (normalized.kind === "cancellation") {
+    const { summary, passengerName } = await cancelTrip(normalized.externalId, providerEventId);
+    return passengerName
+      ? { routed: "booking-cancelled", summary, matched: { passengerName } }
+      : { routed: "no-match", summary };
+  }
+
+  if (normalized.kind === "payment") {
+    const { routed, summary, invoice } = await applyPayment(normalized, providerEventId);
+    return {
+      routed,
+      summary,
+      matched: invoice && { invoiceRowId: invoice.id, corporateName: invoice.corporateName },
+    };
+  }
+
   // Shift.Completed is only stored here; Module C reads it in its daily batch.
-  await db
+  const saved = await db
     .insert(shifts)
     .values({
       externalId: normalized.externalId,
@@ -167,10 +204,14 @@ const route = async (
       incidentFlags: normalized.incidentFlags,
       completedAt: new Date(normalized.completedAt),
     })
-    .onConflictDoNothing({ target: shifts.externalId });
+    .onConflictDoNothing({ target: shifts.externalId })
+    .returning({ id: shifts.id });
   return {
     routed: "shift-ingest",
-    summary: `Shift for driver ${normalized.driverId} ingested (${normalized.tripsCompleted} trips). It will feed the next daily audit.`,
+    summary:
+      saved.length > 0
+        ? `Shift for driver ${normalized.driverId} ingested (${normalized.tripsCompleted} trips). It will feed the next daily audit.`
+        : `Shift for driver ${normalized.driverId} is already saved; it is not counted twice.`,
   };
 };
 
@@ -301,8 +342,15 @@ export async function ingestWebhook(input: {
 
   try {
     const normalized = normalizeEvent(eventType, envelope.payload);
-    const { routed, summary } = await route(normalized, eventId);
-    await finish({ status: "processed", routing: routed, normalized: toJsonRecord(normalized) });
+    // Saved before routing: a booking or past-due event running alongside looks for it.
+    if (normalized.kind === "cancellation" || normalized.kind === "payment") {
+      await db
+        .update(webhookEvents)
+        .set({ normalized: toJsonRecord(normalized) })
+        .where(eq(webhookEvents.id, eventRowId));
+    }
+    const { routed, summary, matched } = await route(normalized, eventId);
+    await finish({ status: "processed", routing: routed, normalized: toJsonRecord({ ...normalized, ...matched }) });
     return {
       httpStatus: 202,
       body: { ok: true, ...identity, transport, signature: signatureStatus, routed, summary },
@@ -311,7 +359,8 @@ export async function ingestWebhook(input: {
     const invalid = error instanceof EventValidationError;
     const message = error instanceof Error ? error.message : String(error);
     if (!invalid) console.error("[pipeline] event processing failed", { eventId, eventType }, error);
-    await finish({ status: "failed", error: message.slice(0, 1200), routing: invalid ? "invalid" : "none" });
+    const stored = invalid ? fieldProblems(error) : message;
+    await finish({ status: "failed", error: stored.slice(0, 1200), routing: invalid ? "invalid" : "none" });
 
     return {
       httpStatus: invalid ? 422 : 500,

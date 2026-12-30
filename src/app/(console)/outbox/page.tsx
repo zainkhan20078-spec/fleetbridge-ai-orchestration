@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { DraftDetail } from "@/components/draft-detail";
-import { describeDraft } from "@/components/name-board";
+import { Caution, describeDraft } from "@/components/name-board";
+import { FOLLOW_UPS } from "@/components/labels";
+import { ScrollList } from "@/components/scroll-list";
 import { Empty, formatDateTime, PageHeader, Panel } from "@/components/ui";
 import type { ArtifactRow } from "@/lib/queries";
-import { countArtifacts, getArtifact, listArtifacts } from "@/lib/queries";
+import { countArtifacts, getArtifact, getDraftContext, getFollowUps, listArtifacts, listInvoices } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Drafts" };
@@ -43,7 +45,7 @@ const href = (tab: TabKey, q: string, artifact?: string): string => {
 const rowText = (artifact: ArtifactRow) =>
   artifact.kind === "gmail_draft"
     ? describeDraft(artifact)
-    : { name: artifact.title, purpose: artifact.target, amount: null };
+    : { name: artifact.title, purpose: artifact.target, amount: null, caution: null };
 
 export default async function DraftsPage({
   searchParams,
@@ -62,6 +64,14 @@ export default async function DraftsPage({
   const active = TABS.find((item) => item.key === tab) ?? TABS[0];
   const rows = await listArtifacts({ ...active.filter, q, limit: 200, order: tab === "waiting" ? "oldest" : "newest" });
   const selected = id ? chosen : (rows[0] ?? null);
+  const context = selected ? await getDraftContext(selected) : null;
+  const invoices = new Map((await listInvoices()).map((invoice) => [invoice.id, invoice]));
+  const followUps = new Map((await getFollowUps()).map((item) => [item.artifactId, item.reason]));
+  const outdated = ({ reviewStatus, metadata }: ArtifactRow): boolean => {
+    const invoice = invoices.get(String(metadata?.invoiceId));
+    if (reviewStatus !== "pending" || !invoice) return false;
+    return metadata?.daysPastDue !== invoice.daysPastDue || metadata?.balanceDue !== Number(invoice.balanceDue);
+  };
 
   const tabCounts: Record<TabKey, number> = {
     waiting: counts.pendingReview,
@@ -130,10 +140,12 @@ export default async function DraftsPage({
             {rows.length === 0 ? (
               <p className="p-4 text-slate">{q ? "Nothing matches that search." : "Nothing left in this view."}</p>
             ) : (
-              <ul className="divide-y divide-line lg:max-h-[75vh] lg:overflow-y-auto">
+              <ScrollList current={selected?.id} className="divide-y divide-line lg:max-h-[75vh] lg:overflow-y-auto">
                 {rows.map((artifact) => {
                   const text = rowText(artifact);
                   const current = artifact.id === selected?.id;
+                  const followUp = followUps.get(artifact.id);
+                  const caution = followUp ? FOLLOW_UPS[followUp] : outdated(artifact) ? "Out of date" : text.caution;
                   return (
                     <li key={artifact.id}>
                       <Link
@@ -150,6 +162,7 @@ export default async function DraftsPage({
                       >
                         <span className="block break-words font-bold">{text.name}</span>
                         <span className="block text-sm text-slate">{text.purpose}</span>
+                        {caution ? <Caution className="mt-1 inline-block">{caution}</Caution> : null}
                         {artifact.reviewedBy === "system" ? (
                           <span className="block text-sm text-slate">Closed automatically</span>
                         ) : null}
@@ -161,7 +174,7 @@ export default async function DraftsPage({
                     </li>
                   );
                 })}
-              </ul>
+              </ScrollList>
             )}
           </nav>
 
@@ -172,7 +185,12 @@ export default async function DraftsPage({
               </Link>
             ) : null}
             {selected ? (
-              <DraftDetail key={selected.id} artifact={selected} doneHref={href(tab, q, selected.id)} />
+              <DraftDetail
+                key={selected.id}
+                artifact={selected}
+                context={context}
+                doneHref={href(tab, q, selected.id)}
+              />
             ) : (
               <Panel>
                 <Empty

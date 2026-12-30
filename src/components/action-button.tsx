@@ -11,9 +11,16 @@ type Action =
   | { type: "audit" }
   | { type: "sweep" }
   | { type: "sample"; scenario: string }
-  | { type: "escalate"; invoiceId: string }
+  | { type: "escalate"; invoiceId: string; again?: boolean }
   | { type: "paid"; invoiceId: string; invoiceNumber: string }
-  | { type: "replay"; eventId: string };
+  | { type: "replay"; eventId: string; eventType: string };
+
+const REPLAY_EFFECT: Record<string, string> = {
+  "Shift.Completed": "A shift is never counted twice, and nothing is drafted.",
+  "Reservation.Cancelled": "It drafts nothing.",
+  "Invoice.Paid": "It drafts nothing, and does not undo anything a later event recorded.",
+  "Invoice.PastDue": "It does not draft a second reminder for an invoice that already has one.",
+};
 
 const run = (action: Action): Promise<Outcome> => {
   switch (action.type) {
@@ -37,6 +44,13 @@ const confirmationFor = (action: Action): { title: string; body: string; action:
     case "sweep":
       return { title: "Check overdue invoices?", body: SWEEP_WARNING, action: "Check invoices" };
     case "escalate":
+      if (action.again) {
+        return {
+          title: "Draft a new reminder?",
+          body: "The letter uses the invoice's current figures. A reminder still waiting is closed. An alert is posted in Slack. The email is not sent.",
+          action: "Draft new reminder",
+        };
+      }
       return {
         title: "Draft a reminder?",
         body: "This drafts a payment reminder and posts an alert in Slack. The email is not sent.",
@@ -51,7 +65,7 @@ const confirmationFor = (action: Action): { title: string; body: string; action:
     case "replay":
       return {
         title: "Replay this event?",
-        body: "It is processed again as a new event, so it can produce a second draft or alert.",
+        body: `It is processed again as a new event. ${REPLAY_EFFECT[action.eventType] ?? "It can produce a second draft."}`,
         action: "Replay event",
       };
     default:
@@ -69,12 +83,15 @@ export function ActionButton({
   busyLabel,
   variant = "secondary",
   accessibleLabel,
+  available = true,
 }: {
   action: Action;
   label: string;
   busyLabel: string;
   variant?: "primary" | "secondary";
   accessibleLabel?: string;
+  /** False removes the button and keeps the last result on screen. */
+  available?: boolean;
 }) {
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
@@ -93,27 +110,38 @@ export function ActionButton({
   };
 
   const newEvent = action.type === "replay" || action.type === "sample" ? outcome?.payload.eventRowId : null;
+  const redrafted = action.type === "escalate" && action.again && outcome?.ok;
 
   return (
     <>
-      <button
-        type="button"
-        className={`btn btn-${variant}`}
-        aria-label={busy ? undefined : accessibleLabel}
-        disabled={busy}
-        onClick={() => (confirmation ? setAsking(true) : void start())}
-      >
-        {/* Both labels occupy one cell, so the button keeps its width while busy. */}
-        <span className="grid">
-          <span className={`col-start-1 row-start-1 ${busy ? "invisible" : ""}`}>{label}</span>
-          <span className={`col-start-1 row-start-1 ${busy ? "" : "invisible"}`}>{busyLabel}</span>
-        </span>
-      </button>
+      {available ? (
+        <button
+          type="button"
+          className={`btn btn-${variant}`}
+          aria-label={busy ? undefined : accessibleLabel}
+          disabled={busy}
+          onClick={() => (confirmation ? setAsking(true) : void start())}
+        >
+          {/* Both labels occupy one cell, so the button keeps its width while busy. */}
+          <span className="grid">
+            <span className={`col-start-1 row-start-1 ${busy ? "invisible" : ""}`}>{label}</span>
+            <span className={`col-start-1 row-start-1 ${busy ? "" : "invisible"}`}>{busyLabel}</span>
+          </span>
+        </button>
+      ) : null}
       <p
         role="status"
         className={`order-last w-full basis-full whitespace-normal text-sm font-semibold [contain:inline-size] empty:hidden ${outcome?.ok ? "text-good" : "text-bad"}`}
       >
         {outcome?.text}
+        {redrafted ? (
+          <>
+            {" "}
+            <Link href="/outbox?tab=waiting" className="link">
+              See waiting drafts
+            </Link>
+          </>
+        ) : null}
         {newEvent ? (
           <>
             {" "}
@@ -123,7 +151,7 @@ export function ActionButton({
           </>
         ) : null}
       </p>
-      {confirmation ? (
+      {confirmation && available ? (
         <ConfirmDialog
           open={asking}
           {...confirmation}

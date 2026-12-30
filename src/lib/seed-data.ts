@@ -37,8 +37,9 @@ export const FLEET_MANIFEST_XML = `<fleet_manifest version="2026.1" operator="Pe
 
 export const LAS_AIRPORT_XML = `<las_airport_procedures version="2026.1" airport="Harry Reid International Airport (LAS)" city="Las Vegas">
   <terminals>
-    <terminal name="Terminal 1" airlines="Southwest, Spirit, Allegiant, Frontier, domestic low-cost" baggage_claim="Level 0" />
-    <terminal name="Terminal 3" airlines="Delta, American, United, Alaska, JetBlue, all international arrivals" baggage_claim="Level 0 international arrivals hall" />
+    <terminal name="Terminal 1" airlines="Allegiant, American, Delta, Southwest, Sun Country" baggage_claim="Level 0" />
+    <terminal name="Terminal 3" airlines="Aer Lingus, Aeromexico, Air Canada, Air France, Alaska, Avelo, Avianca, Breeze, British Airways, Condor, Contour, Copa, Discover, Edelweiss, Flair, Frontier, Hawaiian, JetBlue, KLM, Korean Air, Porter, Qantas, United, Virgin Atlantic, Viva Aerobus, Volaris, WestJet" baggage_claim="Level 0" />
+    <note>Airline assignments change. Check the airport's list at harryreidairport.com/flights/airlines before naming a terminal.</note>
   </terminals>
   <meet_and_greet>
     <trigger>Corporate accounts, VIP SUV and Executive Sprinter reservations, unaccompanied minors, international arrivals, and any passenger with 3+ checked bags.</trigger>
@@ -67,14 +68,14 @@ export const CORPORATE_PRICING_XML = `<corporate_pricing_rules version="2026.1" 
     <model name="hourly_disposal" applies="As-directed hourly service" rule="Booked hours at the class hourly rate, never less than the class minimum of 3 hours. The minimum is used when no hours are given. Overtime is agreed in writing before the chauffeur is released." />
     <model name="airport_flat" applies="LAS airport transfers" rule="Flat rate per vehicle class. Airport fee and fuel surcharge are added on top." />
     <model name="convention_flat" applies="Non-airport trips to or from the Las Vegas Convention Center or an Expo venue" rule="125% of the class airport flat rate. Event windows are not checked; dispatch confirms them." />
-    <model name="mileage" applies="All other transfers" rule="Lane distance at the class per-mile rate, with a 10-mile minimum." />
+    <model name="mileage" applies="All other transfers" rule="Trips within one area are billed at the 10-mile minimum at the class per-mile rate. No distance is known between areas, so dispatch sets that fare." />
   </billing_models>
   <constraints>
     <constraint>Quoted totals must be presented as: base rate, airport fee (if applicable), fuel surcharge, gratuity and total. Never quote a rounded estimate.</constraint>
     <constraint>Letters state the calculated fare. When the Limo Anywhere fare differs from it by more than 5%, the letter must say the fare is pending dispatch review.</constraint>
     <constraint>Corporate accounts are on 30-day net terms. Retail clients prepay. Do not extend credit. Contracted account rates are not applied automatically; dispatch adjusts them.</constraint>
     <constraint>Discounts, hold fees and no-show fees are outside AI scope and require a human account executive.</constraint>
-    <constraint>Unrecognized route: the calculated fare assumes a standard distance and is marked for dispatch review.</constraint>
+    <constraint>Unrecognized address: no fare is stated and dispatch sets it. Hourly hire does not depend on distance.</constraint>
   </constraints>
   <resolved_lanes>
     <lane from="LAS" to="Las Vegas Strip" miles="3.5" minutes="15" mode="airport_flat" />

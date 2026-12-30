@@ -2,7 +2,7 @@
  * Read model for the operations console. All queries are intentionally explicit
  * so the dashboard cost stays predictable as volume grows.
  */
-import { and, asc, count, desc, eq, gte, ilike, inArray, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   artifacts,
@@ -19,6 +19,8 @@ import {
 } from "@/db/schema";
 import { ensureSeeded } from "@/lib/bootstrap";
 import { INTEGRATION_STATUS, WORKFLOW_CONFIG } from "@/lib/config";
+import { canRedraft, isOutdated, isReminderFor } from "@/lib/invoices";
+import { EARLIER_CANCELLATION } from "@/lib/trips";
 
 export type EventRow = typeof webhookEvents.$inferSelect;
 export type RunRow = typeof workflowRuns.$inferSelect;
@@ -198,14 +200,60 @@ export async function listEvents(
     .limit(rowLimit(filter.limit, 40));
 }
 
+export type RelatedRecord = { kind: "booking" | "invoice"; name: string; artifactId: string | null };
+
+const newestLetter = async (key: "reservationRowId" | "invoiceId", id: string): Promise<string | null> => {
+  const [letter] = await db
+    .select({ id: artifacts.id })
+    .from(artifacts)
+    .where(and(eq(artifacts.kind, "gmail_draft"), sql`${artifacts.metadata}->>${sql.raw(`'${key}'`)} = ${id}`))
+    .orderBy(desc(artifacts.createdAt))
+    .limit(1);
+  return letter?.id ?? null;
+};
+
+/** The booking or invoice an event is about, so that the event page can lead to it. */
+const relatedRecord = async (event: EventRow): Promise<RelatedRecord | null> => {
+  const data = event.normalized;
+  if (!data || event.routing === "no-match") return null;
+
+  if (data.kind === "quote" || data.kind === "cancellation") {
+    const [trip] = await db
+      .select({ id: reservations.id, name: reservations.passengerName })
+      .from(reservations)
+      .where(
+        data.kind === "quote"
+          ? eq(reservations.eventId, event.eventId)
+          : eq(reservations.externalId, String(data.externalId)),
+      )
+      .orderBy(desc(reservations.createdAt))
+      .limit(1);
+    return trip ? { kind: "booking", name: trip.name, artifactId: await newestLetter("reservationRowId", trip.id) } : null;
+  }
+
+  // Events stored before `invoiceRowId` carry only the reference.
+  const match =
+    typeof data.invoiceRowId === "string"
+      ? eq(invoices.id, data.invoiceRowId)
+      : data.kind === "invoice"
+        ? eq(invoices.externalId, String(data.externalId))
+        : null;
+  if (!match) return null;
+  const [invoice] = await db.select().from(invoices).where(match).limit(1);
+  return invoice
+    ? { kind: "invoice", name: invoice.corporateName, artifactId: await newestLetter("invoiceId", invoice.id) }
+    : null;
+};
+
 export async function getEvent(id: string): Promise<{
+  related: RelatedRecord | null;
   event: EventRow | null;
   runs: RunRow[];
   artifacts: ArtifactRow[];
 }> {
   await ensureSeeded();
   const [event] = await db.select().from(webhookEvents).where(eq(webhookEvents.id, id)).limit(1);
-  if (!event) return { event: null, runs: [], artifacts: [] };
+  if (!event) return { event: null, runs: [], artifacts: [], related: null };
   const runs = await db
     .select()
     .from(workflowRuns)
@@ -220,7 +268,7 @@ export async function getEvent(id: string): Promise<{
           .where(inArray(artifacts.runId, runIds))
           .orderBy(desc(artifacts.createdAt))
       : [];
-  return { event, runs, artifacts: relatedArtifacts };
+  return { event, runs, artifacts: relatedArtifacts, related: await relatedRecord(event) };
 }
 
 export async function listRuns(
@@ -315,14 +363,134 @@ export async function getArtifact(id: string): Promise<ArtifactRow | null> {
   return row ?? null;
 }
 
-export async function listReservations(limit = 20): Promise<Array<typeof reservations.$inferSelect>> {
+export type ReservationRow = typeof reservations.$inferSelect & {
+  /** What dispatch sent; never the calculated fare. */
+  dispatchFare: number | null;
+  /** Drafted although a cancellation for its reference had already arrived. */
+  cancelledEarlier: boolean;
+};
+
+/** Upcoming pickups first, soonest first; then past ones, newest first. */
+export async function listReservations(limit = 100): Promise<ReservationRow[]> {
   await ensureSeeded();
-  return db.select().from(reservations).orderBy(desc(reservations.createdAt)).limit(limit);
+  const upcoming = sql`${reservations.pickupDatetime} >= now()`;
+  const rows = await db
+    .select()
+    .from(reservations)
+    .orderBy(
+      sql`case when ${upcoming} then 0 else 1 end`,
+      sql`case when ${upcoming} then ${reservations.pickupDatetime} end asc`,
+      desc(reservations.pickupDatetime),
+    )
+    .limit(rowLimit(limit, 100));
+  return rows.map((row) => {
+    const breakdown = row.quoteBreakdown as { dispatchFare?: unknown; reviewReasons?: unknown };
+    return {
+      ...row,
+      dispatchFare: typeof breakdown.dispatchFare === "number" ? breakdown.dispatchFare : null,
+      cancelledEarlier:
+        Array.isArray(breakdown.reviewReasons) && breakdown.reviewReasons.includes(EARLIER_CANCELLATION),
+    };
+  });
 }
 
-export async function listInvoices(): Promise<Array<typeof invoices.$inferSelect>> {
+export async function countReservations(): Promise<number> {
   await ensureSeeded();
-  return db.select().from(invoices).orderBy(desc(invoices.daysPastDue)).limit(40);
+  return scalar(db.select({ value: count() }).from(reservations));
+}
+
+export type FollowUp = { artifactId: string; name: string; reason: "cancelled" | "paid" | "changed" };
+
+const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Approved letters that later events have overtaken. */
+export async function getFollowUps(): Promise<FollowUp[]> {
+  await ensureSeeded();
+  const approved = and(eq(artifacts.kind, "gmail_draft"), eq(artifacts.reviewStatus, "approved"));
+
+  // A cancelled trip stays listed until its pickup time has passed.
+  const cancelled = await db
+    .select({ artifactId: artifacts.id, name: reservations.passengerName })
+    .from(artifacts)
+    .innerJoin(reservations, sql`${artifacts.metadata}->>'reservationRowId' = ${reservations.id}::text`)
+    .where(and(approved, eq(reservations.status, "cancelled"), gt(reservations.pickupDatetime, new Date())))
+    .orderBy(asc(reservations.pickupDatetime));
+
+  const billed = await db
+    .select({ letter: artifacts, invoice: invoices })
+    .from(artifacts)
+    .innerJoin(invoices, sql`${artifacts.metadata}->>'invoiceId' = ${invoices.id}::text`)
+    .where(and(approved, gte(artifacts.reviewedAt, new Date(Date.now() - RECENT_MS))))
+    .orderBy(desc(artifacts.reviewedAt));
+
+  const money = billed.flatMap(({ letter, invoice }): FollowUp[] => {
+    const item = { artifactId: letter.id, name: invoice.corporateName };
+    if (invoice.status === "resolved") {
+      return letter.reviewedAt && invoice.lastEventAt > letter.reviewedAt ? [{ ...item, reason: "paid" }] : [];
+    }
+    const stated = letter.metadata?.balanceDue;
+    return typeof stated === "number" && Number(invoice.balanceDue) < stated ? [{ ...item, reason: "changed" }] : [];
+  });
+
+  return [...cancelled.map((row): FollowUp => ({ ...row, reason: "cancelled" })), ...money];
+}
+
+export type InvoiceRow = typeof invoices.$inferSelect & { canRedraft: boolean };
+
+/** Reminder letters for these invoices, newest first. */
+const remindersFor = async (invoiceIds: string[]): Promise<ArtifactRow[]> =>
+  invoiceIds.length === 0
+    ? []
+    : db.select().from(artifacts).where(isReminderFor(invoiceIds)).orderBy(desc(artifacts.createdAt));
+
+export async function listInvoices(): Promise<InvoiceRow[]> {
+  await ensureSeeded();
+  const rows = await db.select().from(invoices).orderBy(desc(invoices.daysPastDue)).limit(40);
+  const reminders = await remindersFor(rows.map((row) => row.id));
+  return rows.map((row) => ({
+    ...row,
+    canRedraft: canRedraft(row, reminders.filter((item) => item.metadata?.invoiceId === row.id)),
+  }));
+}
+
+export type DraftContext = {
+  tripCancelled: boolean;
+  invoice: {
+    id: string;
+    paid: boolean;
+    daysPastDue: number;
+    balanceDue: number;
+    /** The letter's days or balance no longer match the invoice. */
+    outdated: boolean;
+    canRedraft: boolean;
+  } | null;
+};
+
+/** What has changed since a draft was written. */
+export async function getDraftContext(artifact: ArtifactRow): Promise<DraftContext> {
+  await ensureSeeded();
+  const meta = artifact.metadata ?? {};
+  const [trip] =
+    typeof meta.reservationRowId === "string"
+      ? await db.select({ status: reservations.status }).from(reservations).where(eq(reservations.id, meta.reservationRowId))
+      : [];
+  const [invoice] =
+    typeof meta.invoiceId === "string" ? await db.select().from(invoices).where(eq(invoices.id, meta.invoiceId)) : [];
+  const balanceDue = invoice ? Number(invoice.balanceDue) : 0;
+
+  return {
+    tripCancelled: trip?.status === "cancelled",
+    invoice: invoice
+      ? {
+          id: invoice.id,
+          paid: invoice.status === "resolved",
+          daysPastDue: invoice.daysPastDue,
+          balanceDue,
+          outdated: isOutdated(artifact, invoice),
+          canRedraft: canRedraft(invoice, await remindersFor([invoice.id])),
+        }
+      : null,
+  };
 }
 
 export async function listShifts(limit = 20): Promise<Array<typeof shifts.$inferSelect>> {

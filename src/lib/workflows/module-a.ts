@@ -7,11 +7,8 @@
  *   → Gmail DRAFT (never sent)
  *   → artefact persisted for dispatch review
  */
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { reservations } from "@/db/schema";
 import { runClaudeJson } from "@/lib/claude/client";
-import { fallbackQuoteDraft } from "@/lib/claude/fallbacks";
+import { draftNotes, fallbackQuoteDraft } from "@/lib/claude/fallbacks";
 import {
   buildQuoteDraftPrompt,
   buildSystemPrompt,
@@ -23,6 +20,7 @@ import type { NormalizedQuoteEvent } from "@/lib/events";
 import { createGmailDraft } from "@/lib/integrations/google";
 import { recordArtifact } from "@/lib/artifacts";
 import type { QuoteBreakdown } from "@/lib/pricing";
+import { settleTrip } from "@/lib/trips";
 import { failRun, finishRun, loadKnowledgeContext, startRun, type RunMode } from "@/lib/workflows/shared";
 
 export type ModuleAResult = {
@@ -49,7 +47,7 @@ export async function runModuleA(input: {
     const { data: draft, meta } = await runClaudeJson<EmailDraft>({
       system,
       prompt,
-      schema: quoteDraftSchema(input.breakdown),
+      schema: quoteDraftSchema(input.breakdown, input.reservation.eventType),
       fallback: () => fallbackQuoteDraft(input.reservation, input.breakdown),
       maxTokens: 1800,
       temperature: 0.35,
@@ -74,6 +72,7 @@ export async function runModuleA(input: {
       mode: delivery.mode,
       metadata: {
         module: "A",
+        eventType: input.reservation.eventType,
         recipient,
         passenger: input.reservation.passengerName,
         reservationRowId: input.reservationRowId,
@@ -83,8 +82,10 @@ export async function runModuleA(input: {
         dispatchFare: input.breakdown.dispatchFare,
         variancePct: input.breakdown.variancePct,
         reviewReason: input.breakdown.reviewReason,
+        reviewReasons: input.breakdown.reviewReasons,
         quotable: input.breakdown.quotable,
         riskFlags: draft.risk_flags ?? [],
+        notes: draftNotes(input.reservation, input.breakdown),
         internalNote: draft.internal_note ?? "",
         claudeMode: meta.mode,
         model: meta.model,
@@ -95,12 +96,14 @@ export async function runModuleA(input: {
       },
     });
 
-    await db
-      .update(reservations)
-      .set({ status: "quote_drafted" })
-      .where(eq(reservations.id, input.reservationRowId));
+    const settled = await settleTrip(input.reservationRowId, input.providerEventId);
 
-    const summary = `Quote draft prepared for ${input.reservation.passengerName}: $${input.breakdown.total.toFixed(2)}, ${input.breakdown.guardrail === "match" ? "fare matches" : "check the fare"}`;
+    const fare = input.breakdown.quotable
+      ? `$${input.breakdown.total.toFixed(2)}, ${input.breakdown.guardrail === "match" ? "fare matches" : "check the fare"}`
+      : "fare to confirm";
+    const summary = `Letter drafted for ${input.reservation.passengerName}: ${fare}${
+      settled === "cancelled" ? ". The trip was cancelled, so the letter was closed" : ""
+    }`;
     await finishRun(run.id, {
       summary,
       meta,
@@ -118,7 +121,7 @@ export async function runModuleA(input: {
 
     return { runId: run.id, status: "succeeded", summary, draft, mode: meta.mode };
   } catch (error) {
-    await failRun(run.id, error, "Quote draft workflow failed before Gmail draft creation.");
+    await failRun(run.id, error, "Booking letter workflow failed before Gmail draft creation.");
     throw error;
   }
 }

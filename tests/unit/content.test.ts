@@ -62,8 +62,16 @@ describe("pricing knowledge matches the engine", () => {
 
 it("explains a fare difference in plain words", () => {
   const { breakdown } = quoteFor({ quoted_fare: 1 });
-  expect(breakdown.reviewReason).toMatch(/^Dispatch's fare is \d+\.\d\d% lower than the calculated fare\. The limit is 5%\.$/);
-  expect(quoteFor({ quoted_fare: 999 }).breakdown.reviewReason).toContain("% higher than");
+  expect(breakdown.reviewReason).toBe(
+    "Dispatch quoted $1.00, but the calculated fare is $135.60. Check which is right.",
+  );
+  expect(quoteFor({ quoted_fare: 1999 }).breakdown.reviewReason).toContain("Dispatch quoted $1,999.00, but");
+});
+
+it("names no calculated fare for a vehicle it has no rate for", () => {
+  const { breakdown } = quoteFor({ vehicle_type_requested: "Party Bus", quoted_fare: 1 });
+  expect(breakdown.reviewReasons.join(" ")).not.toContain("$");
+  expect(breakdown.promptBlock).not.toContain("$");
 });
 
 describe("demo data", () => {

@@ -20,6 +20,8 @@ export const CANONICAL_EVENT_TYPES = [
   "Quote.Requested",
   "Invoice.PastDue",
   "Shift.Completed",
+  "Reservation.Cancelled",
+  "Invoice.Paid",
 ] as const;
 
 export type CanonicalEventType = (typeof CANONICAL_EVENT_TYPES)[number];
@@ -60,6 +62,16 @@ const TYPE_ALIASES: Record<string, CanonicalEventType> = {
   pastdueinvoice: "Invoice.PastDue",
   shiftcompleted: "Shift.Completed",
   shiftcomplete: "Shift.Completed",
+  reservationcancelled: "Reservation.Cancelled",
+  reservationcanceled: "Reservation.Cancelled",
+  reservationcancel: "Reservation.Cancelled",
+  reservationcancellation: "Reservation.Cancelled",
+  cancelledreservation: "Reservation.Cancelled",
+  canceledreservation: "Reservation.Cancelled",
+  cancelreservation: "Reservation.Cancelled",
+  invoicepaid: "Invoice.Paid",
+  paidinvoice: "Invoice.Paid",
+  invoicepaymentreceived: "Invoice.Paid",
 };
 
 // Exact aliases only: a substring match once turned "Reservation.Cancelled" into a confirmation.
@@ -207,7 +219,7 @@ const fareSchema = z
     return /^\d+(\.\d+)?$/.test(cleaned) ? Number(cleaned) : Number.NaN;
   })
   .refine((value) => Number.isFinite(value) && value >= 0, {
-    message: "Fare must be a non-negative number.",
+    message: "Must be an amount of zero or more.",
   });
 
 // Commas and angle brackets would add recipients to the drafted message.
@@ -259,6 +271,22 @@ export const shiftCompletedSchema = z.object({
   completed_at: isoDateTime.optional(),
   shift_id: z.string().trim().optional(),
 });
+
+export const reservationCancelledSchema = z.object({
+  reservation_id: z.string().trim().min(1),
+});
+
+export const invoicePaidSchema = z
+  .object({
+    invoice_id: z.string().trim().optional(),
+    invoice_number: z.string().trim().optional(),
+    // Above zero it is a part payment.
+    balance_due: fareSchema.optional(),
+  })
+  .refine((value) => value.invoice_id || value.invoice_number, {
+    path: ["invoice_id"],
+    message: "An invoice_id or invoice_number is required.",
+  });
 
 /* -------------------------------------------------------------------------- */
 /* Canonical models                                                            */
@@ -346,7 +374,38 @@ export type NormalizedShiftEvent = {
   externalId: string;
 };
 
-export type NormalizedEvent = NormalizedQuoteEvent | NormalizedInvoiceEvent | NormalizedShiftEvent;
+export type NormalizedCancellationEvent = {
+  kind: "cancellation";
+  eventType: "Reservation.Cancelled";
+  externalId: string;
+  /** For the console's event list; replaced by the matched booking's name. */
+  passengerName: string | null;
+};
+
+export type NormalizedPaymentEvent = {
+  kind: "payment";
+  eventType: "Invoice.Paid";
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  /** What is still owed; above zero means a part payment. */
+  balanceDue: number | null;
+  corporateName: string | null;
+};
+
+export type NormalizedEvent =
+  | NormalizedQuoteEvent
+  | NormalizedInvoiceEvent
+  | NormalizedShiftEvent
+  | NormalizedCancellationEvent
+  | NormalizedPaymentEvent;
+
+// Shared, so that both events about one record read its reference the same way.
+const RESERVATION_ID_KEYS = ["reservation_id", "ReservationID", "ReservationId", "ConfirmationNumber"];
+const INVOICE_NUMBER_KEYS = ["invoice_number", "InvoiceNumber", "InvoiceNo", "InvoiceID"];
+const INVOICE_ID_KEYS = ["invoice_id", "InvoiceID", "id"];
+const BALANCE_KEYS = ["balance_due", "BalanceDue", "AmountDue", "Balance"];
+const PASSENGER_KEYS = ["passenger_name", "PassengerName", "CustomerName", "passenger"];
+const CORPORATE_KEYS = ["corporate_name", "CorporateName", "CompanyName", "AccountName"];
 
 const parseIso = (value: Date): string => value.toISOString();
 
@@ -379,7 +438,7 @@ export function normalizeEvent(eventType: CanonicalEventType, payload: Record<st
     case "Quote.Requested":
     case "Reservation.Created": {
       const candidate = {
-        passenger_name: pickString(payload, ["passenger_name", "PassengerName", "CustomerName", "passenger"]),
+        passenger_name: pickString(payload, PASSENGER_KEYS),
         passenger_email: pickString(payload, ["passenger_email", "PassengerEmail", "CustomerEmail", "email"]),
         passenger_phone: pickString(payload, ["passenger_phone", "PassengerPhone", "CustomerPhone", "phone"]),
         pickup_datetime: pickRaw(payload, ["pickup_datetime", "PickupDateTime", "PickupDate", "pickup_time"]),
@@ -406,7 +465,7 @@ export function normalizeEvent(eventType: CanonicalEventType, payload: Record<st
         passengers: pickRaw(payload, ["passengers", "PassengerCount", "Pax"]),
         flight_number: pickString(payload, ["flight_number", "FlightNumber", "AirlineFlightNumber"]),
         trip_type: pickString(payload, ["trip_type", "TripType", "ServiceType"]),
-        reservation_id: pickString(payload, ["reservation_id", "ReservationID", "ReservationId", "ConfirmationNumber"]),
+        reservation_id: pickString(payload, RESERVATION_ID_KEYS),
       };
       const data = parseOrThrow(
         eventType === "Quote.Requested" ? quoteRequestSchema : reservationCreatedSchema,
@@ -440,12 +499,12 @@ export function normalizeEvent(eventType: CanonicalEventType, payload: Record<st
           "ContactEmail",
         ]),
         corporate_name: pickString(payload, ["corporate_name", "CorporateName", "CompanyName", "AccountName"]),
-        invoice_number: pickString(payload, ["invoice_number", "InvoiceNumber", "InvoiceNo", "InvoiceID"]),
-        balance_due: pickRaw(payload, ["balance_due", "BalanceDue", "AmountDue", "Balance"]),
+        invoice_number: pickString(payload, INVOICE_NUMBER_KEYS),
+        balance_due: pickRaw(payload, BALANCE_KEYS),
         days_past_due: pickRaw(payload, ["days_past_due", "DaysPastDue", "DaysOverdue"]),
         due_date: pickRaw(payload, ["due_date", "DueDate", "InvoiceDueDate"]),
         account_id: pickString(payload, ["account_id", "AccountID", "CorporateAccountID"]),
-        invoice_id: pickString(payload, ["invoice_id", "InvoiceID", "id"]),
+        invoice_id: pickString(payload, INVOICE_ID_KEYS),
       };
       const data = parseOrThrow(invoicePastDueSchema, candidate);
       return {
@@ -459,6 +518,32 @@ export function normalizeEvent(eventType: CanonicalEventType, payload: Record<st
         dueDate: data.due_date ? parseIso(data.due_date) : null,
         accountId: data.account_id ?? null,
         externalId: data.invoice_id ?? `invoice-${data.invoice_number}`,
+      };
+    }
+    case "Reservation.Cancelled": {
+      const data = parseOrThrow(reservationCancelledSchema, {
+        reservation_id: pickString(payload, RESERVATION_ID_KEYS),
+      });
+      return {
+        kind: "cancellation",
+        eventType,
+        externalId: data.reservation_id,
+        passengerName: pickString(payload, PASSENGER_KEYS) ?? null,
+      };
+    }
+    case "Invoice.Paid": {
+      const data = parseOrThrow(invoicePaidSchema, {
+        invoice_id: pickString(payload, INVOICE_ID_KEYS),
+        invoice_number: pickString(payload, INVOICE_NUMBER_KEYS),
+        balance_due: pickRaw(payload, BALANCE_KEYS),
+      });
+      return {
+        kind: "payment",
+        eventType,
+        invoiceId: data.invoice_id ?? null,
+        invoiceNumber: data.invoice_number ?? null,
+        balanceDue: data.balance_due === undefined ? null : Math.round(data.balance_due * 100) / 100,
+        corporateName: pickString(payload, CORPORATE_KEYS) ?? null,
       };
     }
     case "Shift.Completed": {

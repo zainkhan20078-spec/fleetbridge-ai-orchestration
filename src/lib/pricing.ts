@@ -11,6 +11,7 @@ import { db } from "@/db";
 import { pricingRules } from "@/db/schema";
 import { isLasAirport } from "@/lib/airport";
 import { ensureSeeded } from "@/lib/bootstrap";
+import { CONVENTION, CONVENTION_NAMES, findArea, type Area } from "@/lib/places";
 import { escapeXml } from "@/lib/xml";
 
 export type PricingRule = {
@@ -72,7 +73,13 @@ export type QuoteBreakdown = {
   guardrail: "match" | "review";
   /** False when no amount here may be put in front of a guest. */
   quotable: boolean;
+  /** One problem per entry; `reviewReason` is the same text joined. */
+  reviewReasons: string[];
   reviewReason: string | null;
+  /** True when the letter may name the vehicle, even if the fare is withheld. */
+  vehicleConfirmed: boolean;
+  /** The requested text when no rate matches it; a letter must never repeat it. */
+  unmatchedVehicle: string | null;
   promptBlock: string;
 };
 
@@ -83,9 +90,11 @@ export type QuoteInput = {
   tripType: string;
   quotedFare?: number | null;
   passengers?: number;
+  /** Problems known to the caller that must also send the draft to review. */
+  extraReasons?: string[];
 };
 
-const FALLBACK_NOTE = "Pricing rules table is empty; dispatch must confirm the fare.";
+const FALLBACK_NOTE = "No vehicle rates are set up, so the console cannot price this trip. Set the fare yourself.";
 
 const toNum = (value: string | number): number =>
   typeof value === "number" ? value : Number.parseFloat(value);
@@ -117,39 +126,26 @@ export async function getPricingRules(): Promise<PricingRule[]> {
   return rules;
 }
 
-type Lane = { label: string; match: RegExp; miles: number; minutes: number };
+const MINIMUM_MILES = 10;
 
-const CONVENTION: Lane = {
-  label: "Las Vegas Convention Center",
-  match: /\b(?:convention center|convention ctr|lvcc|west hall)\b/i,
-  miles: 2.2,
-  minutes: 12,
-};
-
-// Ordered: "Lake Las Vegas, Henderson" must resolve to the lake, not to Henderson.
-const routeCatalog: Lane[] = [
-  { label: "Lake Las Vegas", match: /\blake las vegas\b/i, miles: 23, minutes: 34 },
-  { label: "Las Vegas Strip", match: /\b(?:strip|bellagio|wynn|venetian|palazzo|aria|cosmopolitan|caesars|mgm|mandalay|resorts? world|planet hollywood)\b/i, miles: 3.5, minutes: 15 },
-  { label: "Downtown Las Vegas", match: /\b(?:downtown|fremont|circa|golden nugget|container park)\b/i, miles: 11, minutes: 22 },
-  { label: "Henderson", match: /\b(?:henderson|green valley|lake mead)\b/i, miles: 17, minutes: 28 },
-  { label: "Summerlin", match: /\b(?:summerlin|red rock|tpc)\b/i, miles: 21, minutes: 32 },
-  CONVENTION,
-];
-
-const resolveLane = (pickup: string, dropoff: string) => {
-  const airportInvolved = isLasAirport(pickup) || isLasAirport(dropoff);
-  const convention = [pickup, dropoff].some((end) => CONVENTION.match.test(end) || /\bexpo\b/i.test(end));
-  const ends = [pickup, dropoff].map((end) => routeCatalog.find((lane) => lane.match.test(end)));
-  // The farther end, so that a route costs the same in both directions.
-  const farthest = ends.filter((lane) => lane !== undefined).sort((a, b) => b.miles - a.miles)[0];
-  const anchor = !airportInvolved && convention && ends.includes(CONVENTION) ? CONVENTION : farthest;
+const resolveRoute = (pickup: string, dropoff: string) => {
+  const ends = [pickup, dropoff].map((address) => {
+    const airport = isLasAirport(address);
+    return { address, airport, area: airport ? null : findArea(address) };
+  });
+  const areas = ends.map((end) => end.area).filter((area): area is Area => area !== null);
+  const airportInvolved = ends.some((end) => end.airport);
+  const convention =
+    !airportInvolved && [pickup, dropoff].some((end) => CONVENTION_NAMES.test(end) || /\bexpo\b/i.test(end));
+  const unknown = ends.filter((end) => !end.airport && !end.area).map((end) => end.address);
   return {
     airportInvolved,
-    resolved: Boolean(anchor),
-    label: anchor?.label ?? (airportInvolved ? "Airport transfer" : "Unresolved route"),
-    miles: anchor?.miles ?? (airportInvolved ? 8 : 12),
-    minutes: anchor?.minutes ?? (airportInvolved ? 20 : 26),
     convention,
+    unknown,
+    // The farther end, so that a route costs the same in both directions.
+    area: convention && areas.includes(CONVENTION) ? CONVENTION : [...areas].sort((a, b) => b.miles - a.miles)[0],
+    // Catalogued miles are from the airport, so they say nothing about two other areas.
+    apart: !airportInvolved && !convention && areas.length === 2 && areas[0] !== areas[1] ? areas : null,
   };
 };
 
@@ -193,7 +189,8 @@ const matchRule = (rules: PricingRule[], requested: string): { rule: PricingRule
  */
 export function calculateQuote(input: QuoteInput, rules: PricingRule[]): QuoteBreakdown {
   const match = matchRule(rules, input.vehicleTypeRequested);
-  const lane = resolveLane(input.pickupLocation, input.dropoffLocation);
+  const route = resolveRoute(input.pickupLocation, input.dropoffLocation);
+  const extraReasons = input.extraReasons ?? [];
   const dispatchFare =
     typeof input.quotedFare === "number" && Number.isFinite(input.quotedFare) ? money(input.quotedFare) : null;
 
@@ -204,10 +201,10 @@ export function calculateQuote(input: QuoteInput, rules: PricingRule[]): QuoteBr
       modeLabel: "Mileage billing",
       vehicleClass: input.vehicleTypeRequested,
       vehicleName: input.vehicleTypeRequested,
-      distanceMiles: lane.miles,
-      durationMinutes: lane.minutes,
+      distanceMiles: 0,
+      durationMinutes: 0,
       currency: "USD",
-      routeResolved: lane.resolved,
+      routeResolved: route.unknown.length === 0,
       lines: [{ label: "Base rate", amount: total, detail: FALLBACK_NOTE }],
       subtotal: total,
       gratuity: 0,
@@ -218,7 +215,10 @@ export function calculateQuote(input: QuoteInput, rules: PricingRule[]): QuoteBr
       variancePct: null,
       guardrail: "review",
       quotable: false,
-      reviewReason: FALLBACK_NOTE,
+      reviewReasons: [FALLBACK_NOTE, ...extraReasons],
+      reviewReason: [FALLBACK_NOTE, ...extraReasons].join(" "),
+      vehicleConfirmed: false,
+      unmatchedVehicle: input.vehicleTypeRequested,
       promptBlock: `<fare_calculation status="unresolved">No active vehicle-class rule found. Do not state a total; note that dispatch will confirm the fare.</fare_calculation>`,
     };
   }
@@ -228,99 +228,129 @@ export function calculateQuote(input: QuoteInput, rules: PricingRule[]): QuoteBr
   const hourly = /hour|disposal|as.?directed/.test(tripType);
   const requestedHours = Number(input.tripType.match(/(\d+)\s*-?\s*hour/i)?.[1] ?? 0);
 
+  // Hourly hire is billed by time, so it needs no distance.
+  const priceable = hourly || (route.unknown.length === 0 && !route.apart);
+  // Miles are only known from the airport and on the published convention run.
+  const measured =
+    !hourly && priceable && (route.airportInvolved ? route.area !== CONVENTION : route.convention && route.area === CONVENTION);
+  const distanceMiles = measured ? (route.area?.miles ?? 0) : 0;
+  const durationMinutes = measured ? (route.area?.minutes ?? 0) : 0;
+
   let mode: QuoteBreakdown["mode"];
   let modeLabel: string;
   let baseAmount: number;
-  const lines: QuoteLine[] = [];
+  let baseLine: Omit<QuoteLine, "amount">;
 
   if (hourly) {
     mode = "hourly";
     modeLabel = "Hourly disposal";
     const hours = requestedHours > 0 ? requestedHours : rule.hourlyMinimum / rule.hourlyRate;
     baseAmount = money(Math.max(rule.hourlyMinimum, hours * rule.hourlyRate));
-    lines.push({
+    baseLine = {
       label: `Hourly service (${hours.toFixed(1)} hours)`,
-      amount: baseAmount,
       detail: `Hourly rate ${usd(rule.hourlyRate)}; minimum ${usd(rule.hourlyMinimum)}.`,
-    });
-  } else if (lane.airportInvolved) {
+    };
+  } else if (route.airportInvolved) {
     mode = "airport_flat";
     modeLabel = "LAS airport flat rate";
     baseAmount = rule.flatAirportRate;
-    lines.push({
+    baseLine = {
       label: `Airport flat rate (${rule.displayName})`,
-      amount: baseAmount,
-      detail: `${lane.label}; approximately ${lane.miles} statute miles / ${lane.minutes} minutes.`,
-    });
-  } else if (lane.convention) {
+      detail: measured
+        ? `${route.area?.label}; approximately ${distanceMiles} statute miles / ${durationMinutes} minutes.`
+        : (route.area?.label ?? "Airport transfer"),
+    };
+  } else if (route.convention) {
     mode = "convention_flat";
     modeLabel = "Convention flat rate";
     baseAmount = money(rule.flatAirportRate * 1.25);
-    lines.push({
-      label: `Convention flat rate (${rule.displayName})`,
-      amount: baseAmount,
-      detail: "Gratuity itemized separately.",
-    });
+    baseLine = { label: `Convention flat rate (${rule.displayName})`, detail: "Gratuity itemized separately." };
   } else {
     mode = "mileage";
     modeLabel = "Mileage billing";
-    baseAmount = money(Math.max(lane.miles * rule.perMileRate, rule.perMileRate * 10));
+    baseAmount = money(rule.perMileRate * MINIMUM_MILES);
+    baseLine = {
+      label: `Mileage (${MINIMUM_MILES}-mile minimum)`,
+      detail: `${usd(rule.perMileRate)} per mile; both addresses are in one area.`,
+    };
+  }
+
+  const lines: QuoteLine[] = [];
+  let subtotal = 0;
+  let gratuity = 0;
+  if (priceable) {
+    lines.push({ ...baseLine, amount: baseAmount });
+    const airportFee = route.airportInvolved ? rule.airportFee : 0;
+    if (airportFee > 0) {
+      lines.push({ label: "LAS airport fee", amount: airportFee, detail: "Airport access and terminal holding." });
+    }
+    lines.push({ label: "Fuel surcharge", amount: rule.fuelSurcharge, detail: "Fixed per-trip surcharge." });
+    subtotal = money(baseAmount + airportFee + rule.fuelSurcharge);
+    gratuity = money((subtotal * rule.gratuityPct) / 100);
     lines.push({
-      label: `Mileage (${lane.miles} miles)`,
-      amount: baseAmount,
-      detail: `${usd(rule.perMileRate)} per mile; 10-mile minimum applied.`,
+      label: `Gratuity (${rule.gratuityPct.toFixed(0)}%)`,
+      amount: gratuity,
+      detail: "Itemized chauffeur gratuity.",
     });
   }
-
-  const airportFee = lane.airportInvolved ? rule.airportFee : 0;
-  if (airportFee > 0) {
-    lines.push({ label: "LAS airport fee", amount: airportFee, detail: "Airport access and terminal holding." });
-  }
-  lines.push({ label: "Fuel surcharge", amount: rule.fuelSurcharge, detail: "Fixed per-trip surcharge." });
-
-  const subtotal = money(baseAmount + airportFee + rule.fuelSurcharge);
-  const gratuity = money((subtotal * rule.gratuityPct) / 100);
-  lines.push({
-    label: `Gratuity (${rule.gratuityPct.toFixed(0)}%)`,
-    amount: gratuity,
-    detail: "Itemized chauffeur gratuity.",
-  });
   const total = money(subtotal + gratuity);
 
   let variance: number | null = null;
   let variancePct: number | null = null;
-  if (dispatchFare !== null) {
+  if (priceable && dispatchFare !== null) {
     variance = money(dispatchFare - total);
     variancePct = total === 0 ? null : money((variance / total) * 100);
   }
 
   const vehicleIssues: string[] = [];
   if (!exact) {
-    vehicleIssues.push(`No rate for "${input.vehicleTypeRequested}"; estimated as ${rule.displayName}.`);
+    vehicleIssues.push(`There is no rate for "${input.vehicleTypeRequested}". Choose the vehicle and set the fare yourself.`);
   }
   if (input.passengers !== undefined && input.passengers > rule.passengerCapacity) {
-    vehicleIssues.push(`${input.passengers} passengers exceed the ${rule.passengerCapacity} seats of ${rule.displayName}.`);
+    vehicleIssues.push(`${input.passengers} passengers will not fit the ${rule.passengerCapacity} seats of ${rule.displayName}. Choose a larger vehicle.`);
   }
 
-  const reviewReasons: string[] = [...vehicleIssues];
-  if (dispatchFare === null) reviewReasons.push("No Limo Anywhere fare was supplied. The calculated fare is an estimate only.");
-  if (variancePct !== null && Math.abs(variancePct) > 5) reviewReasons.push(`Dispatch's fare is ${Math.abs(variancePct).toFixed(2)}% ${variancePct < 0 ? "lower" : "higher"} than the calculated fare. The limit is 5%.`);
-  if (!lane.resolved) reviewReasons.push("Route could not be resolved to a known lane; distance is estimated.");
+  const reviewReasons = [...vehicleIssues];
+  if (!priceable) {
+    for (const address of route.unknown) {
+      reviewReasons.push(`The console does not know "${address}", so it cannot price this trip. Set the fare yourself.`);
+    }
+    if (route.unknown.length === 0 && route.apart) {
+      const [from, to] = route.apart;
+      reviewReasons.push(`The console has no distance between ${from.label} and ${to.label}, so it cannot price this trip. Set the fare yourself.`);
+    }
+  } else if (vehicleIssues.length === 0) {
+    // With an unconfirmed vehicle the calculated fare means nothing, so it is not discussed.
+    if (dispatchFare === null) {
+      reviewReasons.push("Limo Anywhere sent no fare. Check the estimate before you send it.");
+    } else if (variancePct !== null && Math.abs(variancePct) > 5) {
+      reviewReasons.push(`Dispatch quoted ${formatUsd(dispatchFare)}, but the calculated fare is ${formatUsd(total)}. Check which is right.`);
+    }
+  }
+  reviewReasons.push(...extraReasons);
   const guardrail: QuoteBreakdown["guardrail"] = reviewReasons.length > 0 ? "review" : "match";
 
-  const quotable = vehicleIssues.length === 0;
+  const vehicleConfirmed = vehicleIssues.length === 0;
+  const quotable = vehicleConfirmed && priceable;
   const withheld = [
     '<fare_calculation status="unresolved">',
-    `  <review_required>${escapeXml(reviewReasons.join(" "))}</review_required>`,
-    "  <rule>Do not state any amount or confirm the vehicle; dispatch will confirm both.</rule>",
+    vehicleConfirmed ? `  <vehicle_class>${escapeXml(rule.displayName)}</vehicle_class>` : "",
+    // The vehicle reasons quote the request, which the letter must not repeat.
+    `  <review_required>${escapeXml(reviewReasons.filter((reason) => !vehicleIssues.includes(reason)).join(" "))}</review_required>`,
+    vehicleConfirmed
+      ? "  <rule>Do not state any amount; dispatch will write with the fare. Name the vehicle class above.</rule>"
+      : "  <rule>Do not state any amount or confirm the vehicle; dispatch will confirm both.</rule>",
     "</fare_calculation>",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
+  const distance = measured ? ` (${distanceMiles} miles, ${durationMinutes} minutes)` : "";
   const promptBlock = [
     `<fare_calculation source="${dispatchFare === null ? "engine" : "limo_anywhere+engine"}" status="${guardrail}">`,
     `  <mode>${modeLabel}</mode>`,
     `  <vehicle_class>${escapeXml(rule.displayName)}</vehicle_class>`,
-    `  <route>${escapeXml(input.pickupLocation)} → ${escapeXml(input.dropoffLocation)} (${lane.miles} miles, ${lane.minutes} minutes)</route>`,
+    `  <route>${escapeXml(input.pickupLocation)} → ${escapeXml(input.dropoffLocation)}${distance}</route>`,
     ...lines.map((line) => `  <line label="${escapeXml(line.label)}" amount="${usd(line.amount)}" />`),
     `  <total currency="USD">${usd(total)}</total>`,
     dispatchFare !== null ? `  <dispatch_fare>${usd(dispatchFare)}</dispatch_fare>` : "",
@@ -339,10 +369,10 @@ export function calculateQuote(input: QuoteInput, rules: PricingRule[]): QuoteBr
     modeLabel,
     vehicleClass: rule.vehicleClass,
     vehicleName: rule.displayName,
-    distanceMiles: lane.miles,
-    durationMinutes: lane.minutes,
+    distanceMiles,
+    durationMinutes,
     currency: "USD",
-    routeResolved: lane.resolved,
+    routeResolved: route.unknown.length === 0,
     lines,
     subtotal,
     gratuity,
@@ -353,7 +383,10 @@ export function calculateQuote(input: QuoteInput, rules: PricingRule[]): QuoteBr
     variancePct,
     guardrail,
     quotable,
+    reviewReasons,
     reviewReason: reviewReasons.length > 0 ? reviewReasons.join(" ") : null,
+    vehicleConfirmed,
+    unmatchedVehicle: exact ? null : input.vehicleTypeRequested,
     promptBlock: quotable ? promptBlock : withheld,
   };
 }

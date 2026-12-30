@@ -108,6 +108,26 @@ export async function postSlackMessage(input: {
   );
 }
 
+type Anomaly = { severity: "critical" | "elevated" | "watch"; category: string; detail: string };
+
+const SEVERITY_ORDER = ["critical", "elevated", "watch"];
+const MAX_LISTED = 5;
+
+/** The problems by name, most severe first and incidents ahead of equals. */
+export const anomalyLines = (anomalies: Anomaly[]): string[] => {
+  const rank = (item: Anomaly): number =>
+    SEVERITY_ORDER.indexOf(item.severity) * 2 + (/incident|safety/i.test(item.category) ? 0 : 1);
+  const listed = [...anomalies]
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, MAX_LISTED)
+    .map((item) => {
+      const severity = item.severity[0].toUpperCase() + item.severity.slice(1);
+      return `${severity}, ${item.category}: ${item.detail}`.replace(/\s+/g, " ").slice(0, 300);
+    });
+  const rest = anomalies.length - listed.length;
+  return rest > 0 ? [...listed, `and ${rest} more under Workflows, Audit history`] : listed;
+};
+
 /** Executive summary card for #daily-dispatch-log. */
 export function buildDispatchAuditBlocks(input: {
   auditDate: string;
@@ -116,6 +136,7 @@ export function buildDispatchAuditBlocks(input: {
   toneScore: string;
   responseGrade: string;
   anomalies: number;
+  anomalyLines: string[];
   summary: string;
   sheetReference: string;
 }): SlackBlock[] {
@@ -142,6 +163,9 @@ export function buildDispatchAuditBlocks(input: {
         { type: "mrkdwn", text: `*Sheet row*\n${input.sheetReference}` },
       ],
     },
+    ...(input.anomalyLines.length > 0
+      ? [{ type: "section", text: { type: "mrkdwn", text: escapeSlack(input.anomalyLines.join("\n")) } }]
+      : []),
     { type: "divider" },
     {
       type: "section",

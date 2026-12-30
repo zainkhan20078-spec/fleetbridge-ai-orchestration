@@ -7,7 +7,15 @@
  * every degraded artefact is labelled `mode: simulated|degraded` in the console.
  */
 import { isLasAirport } from "@/lib/airport";
-import { arEscalationLevel } from "@/lib/claude/prompts";
+import {
+  FLIGHT_REQUEST,
+  PENDING_RATE,
+  VEHICLE_TO_CONFIRM,
+  arEscalationLevel,
+  letterStatus,
+  paymentLine,
+  quoteSubject,
+} from "@/lib/claude/prompts";
 import { BRAND } from "@/lib/config";
 import type { NormalizedQuoteEvent } from "@/lib/events";
 import { formatUsd, type QuoteBreakdown } from "@/lib/pricing";
@@ -42,6 +50,14 @@ const formatPickup = (iso: string): string =>
     timeZoneName: "short",
   });
 
+/** Information for the reviewer that is not a problem with the letter. */
+export const draftNotes = (reservation: NormalizedQuoteEvent, breakdown: QuoteBreakdown): string[] => [
+  ...(reservation.corporateAccountId ? [`Corporate account ${reservation.corporateAccountId} terms apply.`] : []),
+  ...(!breakdown.quotable && breakdown.dispatchFare !== null
+    ? [`Dispatch quoted ${formatUsd(breakdown.dispatchFare)}. This letter states no fare.`]
+    : []),
+];
+
 export function fallbackQuoteDraft(
   reservation: NormalizedQuoteEvent,
   breakdown: QuoteBreakdown,
@@ -62,29 +78,29 @@ export function fallbackQuoteDraft(
 ${breakdown.lines.map((line) => `${line.label}: ${formatUsd(line.amount)}`).join("\n")}
 
 Total: ${formatUsd(breakdown.total)} USD, inclusive of gratuity.`
-    : "Rate: our dispatch office will confirm the appropriate vehicle and your fare.";
+    : breakdown.vehicleConfirmed
+      ? "Rate: our dispatch office will write to you with your fare."
+      : "Rate: our dispatch office will confirm the appropriate vehicle and your fare.";
 
-  const statusParagraph = !breakdown.quotable
-    ? "A member of our reservations team will write to you with these details before your journey."
-    : breakdown.guardrail === "review"
-      ? "The rate above is pending final confirmation by our dispatch office; a member of the reservations team will confirm it in writing before your journey."
-      : "A member of our reservations team will confirm these arrangements in writing before your journey.";
+  const status = letterStatus(reservation.eventType, breakdown.quotable);
+  const opening =
+    reservation.eventType === "Reservation.Created"
+      ? `${status} The requested service is below.`
+      : `Thank you for your inquiry. ${status} ${BRAND.name} is pleased to assist with the following chauffeured service.`;
 
   const body = `Dear ${honoredSurname(reservation.passengerName)},
 
-Thank you for your inquiry. ${BRAND.name} is pleased to assist with the following chauffeured service.
+${opening}
 
 ${formatPickup(reservation.pickupDatetime)}
 Pickup: ${reservation.pickupLocation.raw}
 Destination: ${reservation.dropoffLocation.raw}
-Vehicle: ${breakdown.quotable ? breakdown.vehicleName : `${reservation.vehicleTypeRequested} (to be confirmed)`}
+${breakdown.vehicleConfirmed ? `Vehicle: ${breakdown.vehicleName}` : VEHICLE_TO_CONFIRM}
 Passengers: ${reservation.passengers}${reservation.flightNumber ? `\nFlight: ${reservation.flightNumber}` : ""}
 
-${rateBlock}
+${rateBlock}${breakdown.quotable && breakdown.guardrail === "review" ? `\n\n${PENDING_RATE}` : ""}
 
-${arrivalParagraph}
-
-${statusParagraph}
+${arrivalParagraph}${arriving && !reservation.flightNumber ? `\n\n${FLIGHT_REQUEST}` : ""}
 
 Respectfully,
 Reservations
@@ -92,17 +108,17 @@ ${BRAND.name}, Las Vegas, Nevada
 ${BRAND.phone}`;
 
   const riskFlags = [
-    ...(reservation.flightNumber ? [] : ["Flight number not supplied; confirm with the passenger."]),
-    ...(breakdown.guardrail === "review" && breakdown.reviewReason ? [breakdown.reviewReason] : []),
-    ...(reservation.corporateAccountId ? [`Corporate account ${reservation.corporateAccountId} terms apply.`] : []),
+    ...(arriving && !reservation.flightNumber ? ["Flight number not supplied. Ask the passenger for it."] : []),
+    ...breakdown.reviewReasons,
   ];
+  const noted = [...riskFlags, ...draftNotes(reservation, breakdown)];
 
   return {
-    subject: `Chauffeured Service Confirmation, ${formatDay(new Date(reservation.pickupDatetime))}`,
+    subject: quoteSubject(reservation.eventType, breakdown.quotable, new Date(reservation.pickupDatetime)),
     body,
     internal_note:
-      riskFlags.length > 0
-        ? riskFlags.join(" ")
+      noted.length > 0
+        ? noted.join(" ")
         : "All trip fields present. Dispatch's fare matches the calculated fare.",
     risk_flags: riskFlags,
   };
@@ -125,20 +141,25 @@ export function fallbackArDraft(input: ArPromptInput): ArEscalationDraft {
         ? "Kindly confirm a remittance date within five business days."
         : "Kindly remit the full balance within five business days. Absent remittance, the account will be placed on prepayment terms and we will request a call with your account executive.";
 
+  const payment = input.paymentInstructions
+    ? `${paymentLine(input)}
+
+For remittance confirmation or a copy of the invoice, kindly contact Accounts Receivable at ${BRAND.phone} or reply to this message.`
+    : paymentLine(input);
+
   const body = `Dear Accounts Payable, ${input.corporateName},
 
 ${opening}
 
-${BRAND.name} has been privileged to serve ${input.corporateName} with discretion and precision, and we hold that relationship in the highest regard.
+We value working with ${input.corporateName}.
 
-Invoice: ${input.invoiceNumber}
-Original due date: ${input.dueDate ? formatDay(parseDispatchDate(input.dueDate)) : "on file"}
+Invoice: ${input.invoiceNumber}${input.dueDate ? `\nOriginal due date: ${formatDay(parseDispatchDate(input.dueDate))}` : ""}
 Days past due: ${input.daysPastDue}
 Balance due: ${formatUsd(input.balanceDue)} USD
 
 ${action}
 
-For remittance confirmation or a copy of the invoice, kindly contact Accounts Receivable at ${BRAND.phone} or reply to this message.
+${payment}
 
 Respectfully,
 Accounts Receivable
@@ -183,11 +204,20 @@ export function fallbackDispatchAudit(batch: DispatchBatch): DispatchAuditOutput
       recommended_action: "Review first-response ownership for this period.",
     });
   }
-  if (failed > 0) {
+  const invalid = batch.operational_context.invalid_events ?? 0;
+  if (invalid > 0) {
     anomalies.push({
       severity: "critical",
       category: "Automation failure",
-      detail: `${failed} webhook event(s) failed processing in the audit window.`,
+      detail: `${invalid} event(s) had missing or wrong data and were not processed.`,
+      recommended_action: "Correct each one in dispatch and send a new event. Replaying it would fail the same way.",
+    });
+  }
+  if (failed > invalid) {
+    anomalies.push({
+      severity: "critical",
+      category: "Automation failure",
+      detail: `${failed - invalid} webhook event(s) failed processing in the audit window.`,
       recommended_action: "Replay the failed events from the console and check the stored error.",
     });
   }
@@ -217,11 +247,14 @@ export function fallbackDispatchAudit(batch: DispatchBatch): DispatchAuditOutput
       inquiries: totals.inquiries,
       drafts_created: batch.operational_context.drafts_created,
     },
-    executive_summary: `The window closed with ${totals.total_trips} completed trips and ${formatUsd(totals.revenue)} in reported revenue. Inbound communications: ${totals.inquiries}, with an average first response of ${minutes} minutes. Replies over fifteen minutes: ${slow.length}. Quotes processed: ${batch.operational_context.quotes_processed}; Gmail drafts prepared: ${batch.operational_context.drafts_created}; receivables escalated: ${batch.operational_context.ar_escalations}.`,
+    executive_summary: `The window closed with ${totals.total_trips} completed trips and ${formatUsd(totals.revenue)} in reported revenue. Inbound communications: ${totals.inquiries}, with an average first response of ${minutes} minutes. Replies over fifteen minutes: ${slow.length}. Quotes processed: ${batch.operational_context.quotes_processed}; Gmail drafts prepared: ${batch.operational_context.drafts_created}; reminders drafted: ${batch.operational_context.ar_escalations}.`,
     recommendations: [
+      ...incidentShifts.map(
+        (shift) => `Follow up: ${shift.driver_name ?? shift.driver_id}, ${shift.incident_flags.join("; ").replace(/\.$/, "")}.`,
+      ),
+      ...(invalid > 0 ? ["Correct the rejected events in dispatch and send new ones."] : []),
+      ...(failed > invalid ? ["Replay the failed events from the console and check the stored error."] : []),
       ...(slow.length > 0 ? ["Review the replies that exceeded fifteen minutes."] : []),
-      ...(incidentShifts.length > 0 ? ["Follow up on the reported chauffeur incidents."] : []),
-      ...(failed > 0 ? ["Clear the failed webhook events."] : []),
     ],
     overall_score: Math.round(((toneScore + (seconds < 900 ? 4.6 : 3.4)) / 2) * 10) / 10,
   };

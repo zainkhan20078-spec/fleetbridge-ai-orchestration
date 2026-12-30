@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Architecture" };
 const STEPS = [
   {
     name: "Event",
-    body: "Dispatch sends a booking, invoice or shift. It is stored before anything else happens, and a repeat of the same event id is ignored.",
+    body: "Dispatch sends a booking, cancellation, invoice, payment or shift. It is stored before anything else happens, and a repeat of the same event id is ignored.",
   },
   {
     name: "Check",
@@ -21,7 +21,7 @@ const STEPS = [
   },
   {
     name: "Write",
-    body: "Claude writes the draft from the facts and the knowledge documents. Without a key, or if the call fails, a template writes it. In code, booking confirmations are module A.",
+    body: "Claude writes the draft from the facts and the knowledge documents. Without a key, or if the call fails, a template writes it. In code, booking letters are module A.",
   },
   {
     name: "Approve",
