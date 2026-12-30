@@ -1,0 +1,145 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ActionButton } from "@/components/action-button";
+import { EventSimulator } from "@/components/event-simulator";
+import { EventsTable } from "@/components/events-table";
+import { NameBoard } from "@/components/name-board";
+import { TableScroll } from "@/components/table-scroll";
+import { Empty, FigureStrip, PageHeader, Panel, StatusPill } from "@/components/ui";
+import { SECURITY_CONFIG } from "@/lib/config";
+import { DEMO_SCENARIOS } from "@/lib/demo";
+import { formatUsd } from "@/lib/pricing";
+import { getDashboardMetrics, listArtifacts, listEvents, listInvoices } from "@/lib/queries";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Overview" };
+
+export default async function OverviewPage() {
+  const [metrics, events, oldest, invoices] = await Promise.all([
+    getDashboardMetrics(),
+    listEvents({ limit: 8 }),
+    listArtifacts({ reviewStatus: "pending", order: "oldest", limit: 3 }),
+    listInvoices(),
+  ]);
+
+  const overdue = invoices.filter((invoice) => invoice.daysPastDue > 0 && invoice.status !== "resolved").slice(0, 5);
+  const waiting = metrics.pendingReview;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Overview"
+        description="Drafts waiting for a decision, and what has happened in the last 24 hours."
+        actions={
+          <>
+            <ActionButton action={{ type: "sweep" }} label="Check overdue invoices" busyLabel="Checking invoices" />
+            <ActionButton action={{ type: "audit" }} label="Run daily audit" busyLabel="Running audit" variant="primary" />
+          </>
+        }
+      />
+
+      <section aria-labelledby="board-heading" className="rounded-md bg-coach p-6 text-white sm:p-7">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="board-heading" className="text-2xl font-extrabold">
+            {waiting === 0
+              ? "Nothing is waiting for you"
+              : `${waiting} ${waiting === 1 ? "draft needs" : "drafts need"} your decision`}
+          </h2>
+          {waiting > 0 ? (
+            <Link href="/outbox?tab=waiting" className="font-bold text-white underline underline-offset-[3px]">
+              See all drafts
+            </Link>
+          ) : null}
+        </div>
+        {waiting === 0 ? (
+          <p className="mt-2 max-w-[68ch] text-coach-mist">New drafts appear here as bookings and invoices arrive.</p>
+        ) : (
+          <ul className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {oldest.map((draft) => (
+              <li key={draft.id} className="grid">
+                <NameBoard draft={draft} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <FigureStrip
+        items={[
+          { label: "Events", value: metrics.events24h, hint: "Last 24 hours" },
+          { label: "Failed events", value: metrics.eventsFailed, hint: "Last 24 hours" },
+          { label: "Escalated invoices", value: metrics.escalatedInvoices, hint: "Right now" },
+          { label: "Outstanding balance", value: formatUsd(metrics.outstandingBalance), hint: "Unresolved invoices" },
+          {
+            label: "Revenue from completed shifts",
+            value: formatUsd(metrics.totalRevenue),
+            hint: "All shifts on record",
+          },
+        ]}
+      />
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel
+          title="Latest events"
+          action={
+            <Link href="/events" className="link">
+              All events
+            </Link>
+          }
+          bodyClassName=""
+        >
+          {events.length === 0 ? (
+            <Empty title="No events yet" body="Bookings, invoices and shifts are listed here as they arrive." />
+          ) : (
+            <EventsTable events={events} label="Latest events" />
+          )}
+        </Panel>
+
+        <div className="min-w-0 space-y-6">
+          {SECURITY_CONFIG.simulatorEnabled ? (
+            <Panel title="Try a sample event">
+              <EventSimulator
+                scenarios={DEMO_SCENARIOS.map(({ key, label, eventType }) => ({
+                  key,
+                  label,
+                  eventType,
+                }))}
+              />
+            </Panel>
+          ) : null}
+          <Panel title="Overdue invoices" bodyClassName="">
+            {overdue.length === 0 ? (
+              <Empty title="Nothing overdue" body="Invoices past their due date are listed here." />
+            ) : (
+              <TableScroll label="Overdue invoices">
+                <table className="data-table data-table-compact">
+                  <thead>
+                    <tr>
+                      <th>Account</th>
+                      <th className="num">Balance</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overdue.map((invoice) => (
+                      <tr key={invoice.id}>
+                        <td>
+                          <span className="font-semibold">{invoice.corporateName}</span>
+                          <span className="block whitespace-nowrap text-[13px] text-slate">{invoice.daysPastDue} days overdue</span>
+                        </td>
+                        <td className="num whitespace-nowrap">{formatUsd(invoice.balanceDue)}</td>
+                        <td>
+                          <StatusPill status={invoice.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
+            )}
+          </Panel>
+        </div>
+      </div>
+    </div>
+  );
+}

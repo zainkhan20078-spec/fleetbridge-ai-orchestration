@@ -2,15 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
 
-const LINKS = [
-  { href: "/", label: "Overview" },
-  { href: "/operations", label: "Operations" },
-  { href: "/events", label: "Events" },
-  { href: "/workflows", label: "Workflows" },
-  { href: "/outbox", label: "Drafts and outbox" },
-  { href: "/knowledge", label: "Knowledge base" },
-  { href: "/architecture", label: "Architecture" },
+const GROUPS = [
+  [
+    { href: "/", label: "Overview" },
+    { href: "/outbox", label: "Drafts" },
+    { href: "/operations", label: "Operations" },
+  ],
+  [
+    { href: "/events", label: "Events" },
+    { href: "/workflows", label: "Workflows" },
+    { href: "/knowledge", label: "Knowledge" },
+    { href: "/architecture", label: "Architecture" },
+  ],
 ];
 
 export type IntegrationFlags = {
@@ -22,72 +27,94 @@ export type IntegrationFlags = {
   limoAnywhereSignature: boolean;
 };
 
-const statusDot = (ready: boolean) => (ready ? "bg-good" : "bg-gold-soft");
-
-export function SidebarNav({ integrations }: { integrations: IntegrationFlags }) {
+export function SidebarNav({
+  logo,
+  operator,
+  integrations,
+  pendingReview,
+  tools,
+  footer,
+}: {
+  logo: ReactNode;
+  operator: string;
+  integrations: IntegrationFlags;
+  pendingReview: number;
+  tools?: ReactNode;
+  footer?: ReactNode;
+}) {
   const pathname = usePathname();
-  const readiness = [
-    integrations.anthropic,
-    integrations.google,
-    integrations.sheets,
-    integrations.slackAr,
-    integrations.slackDispatch,
-  ].filter(Boolean).length;
+  // The menu belongs to the page it was opened on, so any navigation closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const isActive = (href: string): boolean => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
-  const isActive = (href: string): boolean =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  const connections = [
+    { label: "Claude", live: integrations.anthropic },
+    { label: "Gmail", live: integrations.google },
+    { label: "Google Sheets", live: integrations.sheets },
+    { label: "Slack", live: integrations.slackAr && integrations.slackDispatch },
+    { label: "Signed webhooks", live: integrations.limoAnywhereSignature },
+  ];
 
   return (
-    <aside className="flex w-full flex-col border-b border-hairline bg-[#0a0b0e]/80 px-5 py-5 backdrop-blur lg:sticky lg:top-0 lg:h-screen lg:w-[268px] lg:shrink-0 lg:border-b-0 lg:border-r lg:px-6 lg:py-8">
-      <Link href="/" className="group flex items-start gap-3">
-        <span className="mt-0.5 grid h-10 w-10 place-items-center border border-gold-soft/60 bg-gold/10">
-          <span className="display text-[15px] text-gold">PSS</span>
-        </span>
-        <span>
-          <span className="display block text-[15px] leading-tight text-ivory">Personal Sedan</span>
-          <span className="eyebrow block pt-1">Las Vegas, since 2000</span>
-        </span>
-      </Link>
+    <aside className="coachline bg-coach text-white max-lg:border-r-0 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[248px] lg:shrink-0 lg:flex-col">
+      <div className="flex items-center justify-between px-5 py-4 lg:block lg:px-6 lg:pb-6 lg:pt-7">
+        <Link href="/" className="inline-block rounded" onClick={() => setOpenOn(null)}>
+          {logo}
+        </Link>
+        <button
+          type="button"
+          className="min-h-10 rounded-md border border-coach-mist/60 px-3 font-bold lg:hidden"
+          aria-expanded={open}
+          aria-controls="main-menu"
+          onClick={() => setOpenOn(open ? null : pathname)}
+        >
+          {open ? "Close" : "Menu"}
+        </button>
+        <p className="mt-3 hidden text-sm leading-snug text-coach-mist lg:block">{operator}</p>
+      </div>
 
-      <div className="gold-rule mt-5" />
+      <div
+        id="main-menu"
+        className={`${open ? "flex" : "hidden"} flex-1 flex-col gap-6 overflow-y-auto px-3 pb-5 lg:flex`}
+      >
+        {tools}
+        <nav aria-label="Main" className="space-y-5">
+          {GROUPS.map((group) => (
+            <ul key={group[0].href} className="space-y-0.5">
+              {group.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="nav-item"
+                    aria-current={isActive(link.href) ? "page" : undefined}
+                    onClick={() => setOpenOn(null)}
+                  >
+                    {link.label}
+                    {link.href === "/outbox" && pendingReview > 0 ? (
+                      <span className="rounded bg-lamp px-2 text-sm font-extrabold text-ink">
+                        {pendingReview}
+                        <span className="sr-only"> waiting for approval</span>
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </nav>
 
-      <nav className="mt-5 grid grid-cols-2 gap-1 sm:grid-cols-4 lg:flex lg:flex-col">
-        {LINKS.map((link) => (
-          <Link key={link.href} href={link.href} className="nav-link" data-active={isActive(link.href)}>
-            <span>{link.label}</span>
-          </Link>
-        ))}
-      </nav>
-
-      <div className="mt-auto hidden pt-8 lg:block">
-        <div className="panel-flat p-3.5">
-          <p className="eyebrow">Integrations</p>
-          <p className="mt-2 text-[12px] text-ivory">
-            {readiness} of 5 connected
-          </p>
-          <ul className="mt-3 space-y-2 text-[12px] text-muted">
-            {[
-              { label: "Anthropic Claude", ready: integrations.anthropic },
-              { label: "Gmail drafts", ready: integrations.google },
-              { label: "Google Sheets", ready: integrations.sheets },
-              { label: "Slack #ar-alerts", ready: integrations.slackAr },
-              { label: "Slack #dispatch-log", ready: integrations.slackDispatch },
-            ].map((item) => (
-              <li key={item.label} className="flex items-center justify-between gap-2">
-                <span>{item.label}</span>
-                <span className={`h-1.5 w-1.5 rounded-full ${statusDot(item.ready)}`} />
-              </li>
-            ))}
-          </ul>
-          <div className="mt-3 border-t border-hairline pt-2.5">
-            <p className="mono text-[12px] leading-relaxed text-gold-soft">
-              {integrations.limoAnywhereSignature ? "Webhook signatures checked" : "Webhook signatures not checked"}
-            </p>
-          </div>
-        </div>
-        <p className="mono mt-4 text-[12px] leading-relaxed text-[#5d636c]">
-          Creates drafts. Never sends.
-        </p>
+        <dl className="mt-auto space-y-1.5 px-3 pt-4 text-sm">
+          {connections.map((item) => (
+            <div key={item.label} className="flex justify-between gap-3">
+              <dt className="text-coach-mist">{item.label}</dt>
+              <dd className={item.live ? "font-bold text-white" : "text-coach-mist"}>
+                {item.label === "Signed webhooks" ? (item.live ? "On" : "Off") : item.live ? "Live" : "Simulated"}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {footer}
       </div>
     </aside>
   );
