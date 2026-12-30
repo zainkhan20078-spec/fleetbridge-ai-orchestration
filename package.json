@@ -32,7 +32,7 @@
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.135.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@googleapis/gmail": "^22.0.2",
     "@googleapis/sheets": "^18.1.1",
     "drizzle-orm": "0.45.2",
