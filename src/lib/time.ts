@@ -39,6 +39,18 @@ export function parseDispatchDate(value: string): Date {
 
 export const hasClockTime = (value: string): boolean => /\d{1,2}:\d{2}|\d\s*[ap]m\b/i.test(value);
 
+/**
+ * A due date is a calendar day. Dispatch sends it as a bare date or as midnight UTC, and
+ * midnight UTC read in Las Vegas is the day before.
+ */
+export const formatDueDay = (value: string): string => {
+  const date = parseDispatchDate(value);
+  const calendarDay = date.getTime() % 86_400_000 === 0;
+  return calendarDay
+    ? date.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })
+    : formatDay(date);
+};
+
 /** "Dec 29, 2026" in the operating timezone; the host's zone is usually UTC and a day ahead by evening. */
 export const formatDay = (date: Date): string =>
   date.toLocaleDateString("en-US", { timeZone: BRAND.timezone, month: "short", day: "numeric", year: "numeric" });

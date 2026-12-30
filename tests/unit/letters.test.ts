@@ -50,7 +50,7 @@ describe("letters say what they are", () => {
   it("is an inquiry when the fare is withheld, and still names a confirmed vehicle", () => {
     const { letter, prompt } = scenario({ dropoff_location: "Pahrump" });
     expect(letter.subject).toMatch(/^Your Inquiry: Chauffeured Service, /);
-    expect(secondSentence(letter.body)).toMatch(/^We will write to you with a fare; no booking has been made yet\./);
+    expect(secondSentence(letter.body)).toMatch(/^No booking has been made yet\./);
     expect(letter.body).toContain("Vehicle: Executive Sedan\n");
     expect(letter.body).not.toContain("$");
     expect(prompt).not.toContain("confirm the vehicle");

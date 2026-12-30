@@ -32,7 +32,17 @@ import { appendAuditRow } from "@/lib/integrations/google";
 import { anomalyLines, buildDispatchAuditBlocks, escapeSlack, postSlackMessage, resolveChannel } from "@/lib/integrations/slack";
 import { formatUsd } from "@/lib/pricing";
 import { formatDateTime, formatDay, localDateKey } from "@/lib/time";
-import { failRun, finishRun, loadKnowledgeContext, startRun, type RunMode } from "@/lib/workflows/shared";
+import {
+  attempt,
+  failRun,
+  finishRun,
+  loadKnowledgeContext,
+  startRun,
+  noteClaude,
+  type Connections,
+  type RunMode,
+} from "@/lib/workflows/shared";
+import type { ClaudeMeta } from "@/lib/claude/client";
 
 /** Fixed column contract for the `Daily Dispatch Audit` sheet tab. */
 export const AUDIT_SHEET_COLUMNS = [
@@ -182,6 +192,8 @@ export async function runModuleC(input: {
 }): Promise<ModuleCResult> {
   const run = await startRun({ module: "C", trigger: input.trigger, eventId: null });
 
+  const connections: Connections = {};
+  let written: ClaudeMeta | undefined;
   try {
     const batch = input.batch ?? (await buildDispatchBatch());
     const knowledge = await loadKnowledgeContext();
@@ -194,8 +206,9 @@ export async function runModuleC(input: {
       schema: dispatchAuditSchema,
       fallback: () => fallbackDispatchAudit(batch),
       maxTokens: 2000,
-      temperature: 0.2,
     });
+    written = meta;
+    noteClaude(connections, meta);
 
     // The model never does arithmetic: its figures are replaced with the computed ones.
     const audit: DispatchAuditOutput = {
@@ -237,7 +250,7 @@ export async function runModuleC(input: {
       run.id,
     ].map((cell) => sheetCell(cell));
 
-    const sheetDelivery = await appendAuditRow(row.map(String));
+    const sheetDelivery = await attempt(connections, "Google Sheets", () => appendAuditRow(row.map(String)));
 
     const sheetsArtifact = await recordArtifact({
       runId: run.id,
@@ -270,21 +283,23 @@ export async function runModuleC(input: {
     const problems = anomalyLines(audit.anomalies);
     const executiveText = `Daily audit, ${auditDay}: ${audit.kpis.total_trips} trips, ${formatUsd(audit.kpis.revenue_estimate)}, tone ${audit.tone.score}/5, ${audit.anomalies.length} anomalies\n${[audit.executive_summary, ...problems].join("\n")}`;
 
-    const slack = await postSlackMessage({
-      target: "dispatch",
-      text: escapeSlack(executiveText),
-      blocks: buildDispatchAuditBlocks({
-        auditDate: auditDay,
-        totalTrips: audit.kpis.total_trips,
-        revenue: formatUsd(audit.kpis.revenue_estimate),
-        toneScore: audit.tone.score.toFixed(1),
-        responseGrade: audit.response_time.grade,
-        anomalies: audit.anomalies.length,
-        anomalyLines: problems,
-        summary: audit.executive_summary,
-        sheetReference: sheetsArtifact.reference,
+    const slack = await attempt(connections, "Slack, daily audit", () =>
+      postSlackMessage({
+        target: "dispatch",
+        text: escapeSlack(executiveText),
+        blocks: buildDispatchAuditBlocks({
+          auditDate: auditDay,
+          totalTrips: audit.kpis.total_trips,
+          revenue: formatUsd(audit.kpis.revenue_estimate),
+          toneScore: audit.tone.score.toFixed(1),
+          responseGrade: audit.response_time.grade,
+          anomalies: audit.anomalies.length,
+          anomalyLines: problems,
+          summary: audit.executive_summary,
+          sheetReference: sheetsArtifact.reference,
+        }),
       }),
-    });
+    );
 
     await recordArtifact({
       runId: run.id,
@@ -320,6 +335,7 @@ export async function runModuleC(input: {
     await finishRun(run.id, {
       summary,
       meta,
+      connections,
       output: {
         tone: audit.tone,
         responseTime: audit.response_time,
@@ -334,7 +350,7 @@ export async function runModuleC(input: {
 
     return { runId: run.id, status: "succeeded", mode: meta.mode, summary, audit, batch };
   } catch (error) {
-    await failRun(run.id, error, `Daily audit failed for ${BRAND.name}.`);
+    await failRun(run.id, error, `Daily audit failed for ${BRAND.name}.`, { meta: written, connections });
     throw error;
   }
 }

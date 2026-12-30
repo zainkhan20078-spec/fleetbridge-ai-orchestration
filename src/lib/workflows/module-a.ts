@@ -10,8 +10,10 @@
 import { runClaudeJson } from "@/lib/claude/client";
 import { draftNotes, fallbackQuoteDraft } from "@/lib/claude/fallbacks";
 import {
+  appProblems,
   buildQuoteDraftPrompt,
   buildSystemPrompt,
+  claudeNotes,
   quoteDraftSchema,
   type EmailDraft,
 } from "@/lib/claude/prompts";
@@ -21,7 +23,17 @@ import { createGmailDraft } from "@/lib/integrations/google";
 import { recordArtifact } from "@/lib/artifacts";
 import type { QuoteBreakdown } from "@/lib/pricing";
 import { settleTrip } from "@/lib/trips";
-import { failRun, finishRun, loadKnowledgeContext, startRun, type RunMode } from "@/lib/workflows/shared";
+import {
+  attempt,
+  failRun,
+  finishRun,
+  loadKnowledgeContext,
+  startRun,
+  noteClaude,
+  type Connections,
+  type RunMode,
+} from "@/lib/workflows/shared";
+import type { ClaudeMeta } from "@/lib/claude/client";
 
 export type ModuleAResult = {
   runId: string;
@@ -39,6 +51,8 @@ export async function runModuleA(input: {
 }): Promise<ModuleAResult> {
   const run = await startRun({ module: "A", trigger: "webhook", eventId: input.providerEventId });
 
+  const connections: Connections = {};
+  let written: ClaudeMeta | undefined;
   try {
     const knowledge = await loadKnowledgeContext();
     const prompt = buildQuoteDraftPrompt(input.reservation, input.breakdown);
@@ -47,18 +61,21 @@ export async function runModuleA(input: {
     const { data: draft, meta } = await runClaudeJson<EmailDraft>({
       system,
       prompt,
-      schema: quoteDraftSchema(input.breakdown, input.reservation.eventType),
+      schema: quoteDraftSchema(input.breakdown, input.reservation.eventType, input.reservation),
       fallback: () => fallbackQuoteDraft(input.reservation, input.breakdown),
       maxTokens: 1800,
-      temperature: 0.35,
     });
+    written = meta;
+    noteClaude(connections, meta);
+
+    const riskFlags = appProblems(input.reservation, input.breakdown);
+    // The template's own flags are the app's, so only a live answer adds remarks.
+    const remarks = meta.mode === "live" ? claudeNotes(draft.risk_flags ?? [], riskFlags) : [];
 
     const recipient = input.reservation.passengerEmail ?? BRAND.dispatchEmail;
-    const delivery = await createGmailDraft({
-      to: recipient,
-      subject: draft.subject,
-      body: draft.body,
-    });
+    const delivery = await attempt(connections, "Gmail", () =>
+      createGmailDraft({ to: recipient, subject: draft.subject, body: draft.body }),
+    );
 
     await recordArtifact({
       runId: run.id,
@@ -84,7 +101,8 @@ export async function runModuleA(input: {
         reviewReason: input.breakdown.reviewReason,
         reviewReasons: input.breakdown.reviewReasons,
         quotable: input.breakdown.quotable,
-        riskFlags: draft.risk_flags ?? [],
+        riskFlags,
+        claudeNotes: remarks,
         notes: draftNotes(input.reservation, input.breakdown),
         internalNote: draft.internal_note ?? "",
         claudeMode: meta.mode,
@@ -107,13 +125,15 @@ export async function runModuleA(input: {
     await finishRun(run.id, {
       summary,
       meta,
+      connections,
       output: {
         subject: draft.subject,
         recipient,
         guardrail: input.breakdown.guardrail,
         total: input.breakdown.total,
         internalNote: draft.internal_note ?? "",
-        riskFlags: draft.risk_flags ?? [],
+        riskFlags,
+        claudeNotes: remarks,
         draftReference: delivery.reference,
         deliveryMode: delivery.mode,
       },
@@ -121,7 +141,10 @@ export async function runModuleA(input: {
 
     return { runId: run.id, status: "succeeded", summary, draft, mode: meta.mode };
   } catch (error) {
-    await failRun(run.id, error, "Booking letter workflow failed before Gmail draft creation.");
+    await failRun(run.id, error, "Booking letter workflow failed before Gmail draft creation.", {
+      meta: written,
+      connections,
+    });
     throw error;
   }
 }

@@ -77,7 +77,7 @@ describe("retry", () => {
 describe("token limit", () => {
   it.each([
     ["500", 500],
-    ["4000", 1800],
+    ["16000", 9800],
   ])("treats CLAUDE_MAX_TOKENS=%s as a ceiling on the workflow's request", async (limit, sent) => {
     const client = await load({ CLAUDE_MAX_TOKENS: limit });
     create.mockResolvedValue(reply('{"a":1}'));

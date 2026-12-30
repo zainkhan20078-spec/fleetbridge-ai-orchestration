@@ -39,8 +39,8 @@ A numeric value that is not a number, or is below the smallest allowed, falls ba
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | empty | Without it, drafts and audits come from the built-in template and are marked simulated. |
-| `ANTHROPIC_MODEL` | `claude-sonnet-4-5` | Model id sent with each request. |
-| `CLAUDE_MAX_TOKENS` | `2000` | Ceiling on output tokens. A booking asks for 1800, an invoice 1400 and an audit 2000; the lower figure is sent, and never less than 256. |
+| `ANTHROPIC_MODEL` | `claude-sonnet-5-6` | Model id sent with each request. It must support [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs); a [retired model](https://platform.claude.com/docs/en/about-claude/model-deprecations) fails every call. |
+| `CLAUDE_MAX_TOKENS` | `16000` | Ceiling on output tokens, the model's thinking included. A booking asks for 1800 for its answer, an invoice 1400 and an audit 2000; 8000 is added for thinking and the lower of that and this ceiling is sent (never under 256 or over 21000). Only tokens used are billed. |
 | `CLAUDE_TIMEOUT_MS` | `45000` | Timeout for one request. |
 | `CLAUDE_MAX_RETRIES` | `3` | Retries after the first attempt. `0` disables them. |
 | `CLAUDE_BASE_BACKOFF_MS` | `900` | Basis of the exponential retry delay, which is randomized. |
@@ -48,7 +48,7 @@ A numeric value that is not a number, or is below the smallest allowed, falls ba
 
 ## Google Workspace
 
-Gmail drafts need the first three. The audit row also needs `GOOGLE_SHEET_ID`. See [Google setup](deployment.md#google-workspace).
+Gmail drafts need the first three. The audit row also needs `GOOGLE_SHEET_ID`. See [Google setup](connections.md#google-gmail-and-sheets).
 
 | Variable | Default | Effect |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 {
   "name": "liveryline",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Event-driven AI orchestration for chauffeured transportation dispatch",
   "license": "SEE LICENSE IN LICENSE",
@@ -18,7 +18,9 @@
   "scripts": {
     "dev": "next dev",
     "demo": "node --import tsx scripts/demo.ts",
+    "sandbox": "node --import tsx scripts/sandbox.ts",
     "media": "node --import tsx scripts/capture.ts",
+    "manual": "node --import tsx scripts/manual.ts",
     "build": "next build",
     "start": "node scripts/start.mjs",
     "lint": "eslint .",
@@ -29,12 +31,14 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --import tsx scripts/migrate.ts",
     "db:push": "drizzle-kit push",
+    "check:connections": "node --import tsx scripts/check-connections.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.135.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@googleapis/gmail": "^22.0.2",
     "@googleapis/sheets": "^18.1.1",
+    "@next/env": "16.5.3",
     "drizzle-orm": "0.45.2",
     "google-auth-library": "^11.3.1",
     "next": "16.5.3",

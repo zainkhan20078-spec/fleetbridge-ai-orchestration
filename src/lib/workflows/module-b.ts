@@ -40,7 +40,18 @@ import {
   resolveChannel,
 } from "@/lib/integrations/slack";
 import { formatUsd } from "@/lib/pricing";
-import { failRun, finishRun, loadKnowledgeContext, skipRun, startRun, type RunMode } from "@/lib/workflows/shared";
+import {
+  attempt,
+  failRun,
+  finishRun,
+  loadKnowledgeContext,
+  skipRun,
+  startRun,
+  noteClaude,
+  type Connections,
+  type RunMode,
+} from "@/lib/workflows/shared";
+import type { ClaudeMeta } from "@/lib/claude/client";
 
 const NO_PAYMENT_DETAILS = "No payment instructions are set, so this letter does not say how to pay.";
 const NOTE_NOT_APPLIED =
@@ -160,6 +171,8 @@ export async function runModuleB(input: {
   const claimed = !requested;
 
   let drafted = false;
+  const connections: Connections = {};
+  let written: ClaudeMeta | undefined;
   try {
     const receipt = {
       corporateName: input.invoice.corporateName,
@@ -182,15 +195,18 @@ export async function runModuleB(input: {
       schema: arDraftSchema(receipt),
       fallback: () => fallbackArDraft(receipt),
       maxTokens: 1400,
-      temperature: 0.25,
     });
+    written = meta;
+    noteClaude(connections, meta);
 
-    const delivery = await createGmailDraft({
-      to: input.invoice.billingContactEmail,
-      subject: draft.subject,
-      body: draft.body,
-      cc: BRAND.dispatchEmail,
-    });
+    const delivery = await attempt(connections, "Gmail", () =>
+      createGmailDraft({
+        to: input.invoice.billingContactEmail,
+        subject: draft.subject,
+        body: draft.body,
+        cc: BRAND.dispatchEmail,
+      }),
+    );
 
     const riskFlags = receipt.reviewerNote && meta.mode !== "live" ? [NOTE_NOT_APPLIED] : [];
     // Not a warning on each letter: with the setting empty every reminder would be flagged.
@@ -255,19 +271,21 @@ export async function runModuleB(input: {
     // A failed alert must not fail the run: a retry would draft the letter again.
     let slackReference: string | null = null;
     try {
-      const slack = await postSlackMessage({
-        target: "ar",
-        text: escapeSlack(alertText),
-        blocks: buildArEscalationBlocks({
-          corporateName: input.invoice.corporateName,
-          invoiceNumber: input.invoice.invoiceNumber,
-          balanceDue: formatUsd(receipt.balanceDue),
-          daysPastDue: receipt.daysPastDue,
-          escalationLevel: draft.escalation_level,
-          draftUrl: artifactUrl(draftArtifact.id),
-          gmailUrl: delivery.url,
+      const slack = await attempt(connections, "Slack, invoice alerts", () =>
+        postSlackMessage({
+          target: "ar",
+          text: escapeSlack(alertText),
+          blocks: buildArEscalationBlocks({
+            corporateName: input.invoice.corporateName,
+            invoiceNumber: input.invoice.invoiceNumber,
+            balanceDue: formatUsd(receipt.balanceDue),
+            daysPastDue: receipt.daysPastDue,
+            escalationLevel: draft.escalation_level,
+            draftUrl: artifactUrl(draftArtifact.id),
+            gmailUrl: delivery.url,
+          }),
         }),
-      });
+      );
       slackReference = slack.reference;
 
       await recordArtifact({
@@ -296,6 +314,8 @@ export async function runModuleB(input: {
     await finishRun(run.id, {
       summary,
       meta,
+      connections,
+      problem: connections["Slack, invoice alerts"],
       output: {
         subject: draft.subject,
         escalationLevel: draft.escalation_level,
@@ -319,7 +339,7 @@ export async function runModuleB(input: {
         .set({ status: "tracked" })
         .where(and(eq(invoices.id, input.invoice.id), eq(invoices.status, "escalated")));
     }
-    await failRun(run.id, error, "AR escalation workflow failed.");
+    await failRun(run.id, error, "AR escalation workflow failed.", { meta: written, connections });
     throw error;
   }
 }

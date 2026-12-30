@@ -153,7 +153,7 @@ function SinceWritten({ artifact, context }: { artifact: ArtifactRow; context: D
 
 function Checks({ artifact }: { artifact: ArtifactRow }) {
   const data = (artifact.metadata ?? {}) as Metadata;
-  const { heading, problems, notes } = draftChecks(data);
+  const { heading, problems, notes, claudeNotes } = draftChecks(data);
   // The reason already gives both amounts, except on drafts written before reasons were listed.
   const said = Array.isArray(data.reviewReasons) && problems.some((problem) => problem.startsWith("Dispatch quoted"));
   const difference = said ? null : fareDifference(data);
@@ -177,6 +177,16 @@ function Checks({ artifact }: { artifact: ArtifactRow }) {
         </div>
       ) : fare ? (
         <p className="rounded-md bg-page p-3 text-sm font-bold">{fare}</p>
+      ) : null}
+      {claudeNotes.length > 0 ? (
+        <div className="text-sm">
+          <h3 className="font-bold">Claude also noted</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {claudeNotes.map((remark) => (
+              <li key={remark}>{remark}</li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {notes.map((note) => (
         <p key={note} className="text-sm">
@@ -237,7 +247,7 @@ function Decision({ artifact, context, doneHref }: { artifact: ArtifactRow; cont
           </p>
           {artifact.url ? (
             <a href={artifact.url} target="_blank" rel="noreferrer" className="link text-sm">
-              Open in Gmail
+              Open Gmail drafts
             </a>
           ) : (
             <p className="text-sm text-slate">Simulated: this draft is not in a Gmail mailbox.</p>

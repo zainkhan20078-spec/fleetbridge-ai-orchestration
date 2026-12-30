@@ -13,7 +13,12 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(
 const NOTE = /^Corporate account .+ terms apply\.?$/;
 
 /** What a person has to check before approving a draft, and what is only worth knowing. */
-export function draftChecks(data: Data): { heading: string | null; problems: string[]; notes: string[] } {
+export function draftChecks(data: Data): {
+  heading: string | null;
+  problems: string[];
+  notes: string[];
+  claudeNotes: string[];
+} {
   const review = data.guardrail === "review";
   let reasons = strings(data.reviewReasons);
   // Drafts written before reasons were stored one by one hold a single sentence.
@@ -30,6 +35,7 @@ export function draftChecks(data: Data): { heading: string | null; problems: str
     heading: review || problems.length > 0 ? (fareOnly ? "Check the fare" : "Check before you approve") : null,
     problems,
     notes,
+    claudeNotes: strings(data.claudeNotes),
   };
 }
 

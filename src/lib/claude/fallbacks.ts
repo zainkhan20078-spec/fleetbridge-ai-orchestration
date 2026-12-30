@@ -12,14 +12,17 @@ import {
   PENDING_RATE,
   VEHICLE_TO_CONFIRM,
   arEscalationLevel,
+  arrivalSentence,
   letterStatus,
   paymentLine,
   quoteSubject,
+  appProblems,
+  withheldRate,
 } from "@/lib/claude/prompts";
 import { BRAND } from "@/lib/config";
 import type { NormalizedQuoteEvent } from "@/lib/events";
 import { formatUsd, type QuoteBreakdown } from "@/lib/pricing";
-import { formatDay, parseDispatchDate } from "@/lib/time";
+import { formatDueDay } from "@/lib/time";
 import type {
   ArEscalationDraft,
   ArPromptInput,
@@ -62,25 +65,13 @@ export function fallbackQuoteDraft(
   reservation: NormalizedQuoteEvent,
   breakdown: QuoteBreakdown,
 ): EmailDraft {
-  // Meet-and-greet language only applies when the guest is arriving, not departing.
   const arriving = isLasAirport(reservation.pickupLocation.raw);
-  const curbside =
-    breakdown.vehicleClass === "sedan" && reservation.passengers <= 3 && !reservation.corporateAccountId;
-
-  const arrivalParagraph = !arriving
-    ? "Your chauffeur will stage at the pickup address fifteen minutes before the reserved time and will remain available by telephone."
-    : curbside
-      ? "Your chauffeur will meet you curbside at the outer curb of your arrival terminal between pillars. Should you prefer a baggage claim greeting, kindly reply to this message and we will arrange it."
-      : `Your chauffeur will meet you at baggage claim holding a ${BRAND.name} tablet sign displaying your surname. Sixty complimentary minutes from wheels-down are included.`;
-
   const rateBlock = breakdown.quotable
     ? `Rate, itemized:
 ${breakdown.lines.map((line) => `${line.label}: ${formatUsd(line.amount)}`).join("\n")}
 
 Total: ${formatUsd(breakdown.total)} USD, inclusive of gratuity.`
-    : breakdown.vehicleConfirmed
-      ? "Rate: our dispatch office will write to you with your fare."
-      : "Rate: our dispatch office will confirm the appropriate vehicle and your fare.";
+    : withheldRate(breakdown);
 
   const status = letterStatus(reservation.eventType, breakdown.quotable);
   const opening =
@@ -100,17 +91,14 @@ Passengers: ${reservation.passengers}${reservation.flightNumber ? `\nFlight: ${r
 
 ${rateBlock}${breakdown.quotable && breakdown.guardrail === "review" ? `\n\n${PENDING_RATE}` : ""}
 
-${arrivalParagraph}${arriving && !reservation.flightNumber ? `\n\n${FLIGHT_REQUEST}` : ""}
+${arrivalSentence(reservation, breakdown)}${arriving && !reservation.flightNumber ? `\n\n${FLIGHT_REQUEST}` : ""}
 
 Respectfully,
 Reservations
 ${BRAND.name}, Las Vegas, Nevada
 ${BRAND.phone}`;
 
-  const riskFlags = [
-    ...(arriving && !reservation.flightNumber ? ["Flight number not supplied. Ask the passenger for it."] : []),
-    ...breakdown.reviewReasons,
-  ];
+  const riskFlags = appProblems(reservation, breakdown);
   const noted = [...riskFlags, ...draftNotes(reservation, breakdown)];
 
   return {
@@ -153,7 +141,7 @@ ${opening}
 
 We value working with ${input.corporateName}.
 
-Invoice: ${input.invoiceNumber}${input.dueDate ? `\nOriginal due date: ${formatDay(parseDispatchDate(input.dueDate))}` : ""}
+Invoice: ${input.invoiceNumber}${input.dueDate ? `\nOriginal due date: ${formatDueDay(input.dueDate)}` : ""}
 Days past due: ${input.daysPastDue}
 Balance due: ${formatUsd(input.balanceDue)} USD
 
