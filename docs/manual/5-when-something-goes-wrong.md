@@ -11,7 +11,7 @@ Find the words you see. Parts shown as … change from case to case. `npm run ch
 | The person on duty | A letter that is wrong, a fare to settle, a customer to tell |
 | The office manager | The console password, payment instructions, Slack channels, the Google Sheet |
 | Whoever looks after your computers | The server, Docker, the database, keys and `.env` settings |
-| Your Google Workspace administrator | Mailbox licences and delegation |
+| Your Google Workspace administrator | Mailbox licenses and delegation |
 | Whoever supplies your booking system | Events that do not arrive or arrive wrong |
 
 > **Check:** Never send a password, key or webhook address by chat or email, even when asking for help.
@@ -76,10 +76,10 @@ When Claude cannot be used, the built-in template writes the letter and the run 
 | --- | --- | --- |
 | Gmail draft creation failed. | The letter did not reach Gmail. The text after it says why. | Fix the cause, then replay the event. |
 | Google Sheets append failed. | The audit row was not written. | Fix the cause, then run the audit again. |
-| Domain-wide delegation is not authorised. | Google has not allowed the service account. | The Workspace administrator adds it; it can take 24 hours. |
+| Domain-wide delegation is not authorized. | Google has not allowed the service account. | The Workspace administrator adds it; it can take 24 hours. |
 | GOOGLE_PRIVATE_KEY is not a usable key. / Google rejected the key. | The key was copied wrongly or removed. | Copy it again from the key file. |
 | Google does not know the mailbox. | The mailbox address is wrong. | Use a real Workspace user, not a group. |
-| … cannot use Gmail. | That user has no Gmail licence. | The administrator gives one. |
+| … cannot use Gmail. | That user has no Gmail license. | The administrator gives one. |
 | In the Google Cloud project … enable the … API | The API is switched off. | Enable it and wait a few minutes. |
 | Share the spreadsheet with … as Editor. | The sheet is not shared. | Share it. |
 | The spreadsheet has no tab named "…". | The tab was renamed. | Name it back. |

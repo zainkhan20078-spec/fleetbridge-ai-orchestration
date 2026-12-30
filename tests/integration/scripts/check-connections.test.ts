@@ -79,7 +79,7 @@ describe("check:connections", () => {
     expect([google.state.drafts, google.state.rows, slack.state.messages]).toEqual([[], [], []]);
   });
 
-  it("with --send writes one labelled item each and says what to delete", async () => {
+  it("with --send writes one labeled item each and says what to delete", async () => {
     const { code, lines, output } = await check(["--send"]);
     expect(Object.values(lines), output).toEqual(Array(6).fill(expect.stringMatching(/^Works/)));
     expect(code).toBe(0);
@@ -95,7 +95,7 @@ describe("check:connections", () => {
   it.each<[string, () => void, string, RegExp]>([
     ["a wrong Claude key", () => claude.fault("auth", 9), "Claude", /ANTHROPIC_API_KEY/],
     ["a wrong Google key", () => google.fault("wrong_key", 9), "Gmail", /key/i],
-    ["delegation not authorised", () => google.fault("delegation", 9), "Gmail", /delegation/i],
+    ["delegation not authorized", () => google.fault("delegation", 9), "Gmail", /delegation/i],
     ["a sheet not shared", () => google.fault("not_shared", 9), "Google Sheets", /Share the spreadsheet/],
     ["a missing tab", () => google.fault("missing_tab", 9), "Google Sheets", /tab named/],
     ["a revoked webhook", () => slack.fault("revoked", 9), "Slack invoices", /new incoming webhook/],

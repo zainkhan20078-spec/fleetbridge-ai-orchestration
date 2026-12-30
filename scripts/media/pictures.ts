@@ -31,7 +31,7 @@ export async function diagrams(browser: Browser): Promise<void> {
 
 /**
  * Lines the tagline's first letter up with the mark's edge, which its side bearing would
- * miss, and centres what is painted (capitals to last baseline) a little above the middle.
+ * miss, and centers what is painted (capitals to last baseline) a little above the middle.
  */
 async function alignBrand(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -69,7 +69,7 @@ const place = ({ src, width, height }: Piece, left: number, top: number, radius 
 /** The three plates share their size, their ground, their coachline and their lower edge. */
 const PLATE = { width: 1200, height: 560, floor: 504 };
 
-/** The coachline is centred on y=200 unless a plate says otherwise. */
+/** The coachline is centered on y=200 unless a plate says otherwise. */
 const plate = (browser: Browser, name: string, pieces: string, { height = PLATE.height, line = 200 } = {}) =>
   picture(browser, name, {
     source: "plate",
@@ -78,7 +78,7 @@ const plate = (browser: Browser, name: string, pieces: string, { height = PLATE.
     values: { pieces, line: String(line - 6) },
   });
 
-/** One draft needs you: its board large in the middle, its neighbours cut by the edges. */
+/** One draft needs you: its board large in the middle, its neighbors cut by the edges. */
 export async function decidePlate(browser: Browser, session: Session, base: string): Promise<void> {
   const board = (index: number, height: number, zoom: number) =>
     nameBoard(browser, session, base, { index, width: 340, height, zoom });

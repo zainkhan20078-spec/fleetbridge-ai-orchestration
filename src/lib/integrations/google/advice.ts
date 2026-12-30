@@ -35,7 +35,7 @@ export function googleAdvice(api: ApiName, error: unknown): string {
     return 'GOOGLE_PRIVATE_KEY is not a usable key. Copy the whole "private_key" value from the JSON key file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----, keeping each \\n.';
   }
   if (/unauthorized_client|access_denied/.test(oauth)) {
-    return `Domain-wide delegation is not authorised. In the Google Admin console (Security, Access and data control, API controls, Manage domain-wide delegation) add the service account's numeric Client ID with the scope ${scope}. A change can take up to 24 hours.`;
+    return `Domain-wide delegation is not authorized. In the Google Admin console (Security, Access and data control, API controls, Manage domain-wide delegation) add the service account's numeric Client ID with the scope ${scope}. A change can take up to 24 hours.`;
   }
   if (/JWT Signature|account not found/i.test(detail)) {
     return `Google rejected the key. GOOGLE_PRIVATE_KEY and GOOGLE_SERVICE_ACCOUNT_EMAIL (${clientEmail}) must come from the same JSON key file, and the key must not be deleted or disabled.`;
@@ -53,7 +53,7 @@ export function googleAdvice(api: ApiName, error: unknown): string {
     return "Google says there have been too many requests. Wait a few minutes and try again.";
   }
   if (api === "Gmail" && /domainPolicy|Mail service not enabled|failedPrecondition/i.test(all)) {
-    return `${user} cannot use Gmail. Give that user a Workspace licence with Gmail turned on.`;
+    return `${user} cannot use Gmail. Give that user a Workspace license with Gmail turned on.`;
   }
   if (api === "Google Sheets") {
     if (/Unable to parse range/i.test(detail)) return missingTab();

@@ -29,7 +29,7 @@ export const resolveRoute = (pickup: string, dropoff: string): Route => {
     airportBothEnds: ends.every((end) => end.airport),
     // The farther end, so that a route costs the same in both directions.
     area: convention && areas.includes(CONVENTION) ? CONVENTION : [...areas].sort((a, b) => b.miles - a.miles)[0],
-    // Catalogued miles are from the airport, so they say nothing about two other areas.
+    // Cataloged miles are from the airport, so they say nothing about two other areas.
     apart: !airportInvolved && !convention && areas.length === 2 && areas[0] !== areas[1] ? areas : null,
   };
 };

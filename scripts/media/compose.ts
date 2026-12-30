@@ -6,7 +6,7 @@ import { DENSITY } from "./ui";
 
 const APP = path.resolve(__dirname, "../../src/app");
 
-/** The colour tokens in globals.css, which stays the only place they are written. */
+/** The color tokens in globals.css, which stays the only place they are written. */
 function tokens(): string {
   const css = readFileSync(path.join(APP, "globals.css"), "utf8");
   return [...css.matchAll(/--color-[a-z-]+:\s*#[0-9a-f]+;/g)].map(([line]) => line).join("");

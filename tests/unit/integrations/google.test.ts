@@ -117,7 +117,7 @@ describe("Gmail drafts against a strict stand-in", () => {
   });
 
   const gmailFailures: [string, () => void, Record<string, string>, RegExp][] = [
-    ["delegation not authorised", () => (standin.state.delegatedScopes = []), {}, /Domain.wide delegation.*gmail\.compose/i],
+    ["delegation not authorized", () => (standin.state.delegatedScopes = []), {}, /Domain.wide delegation.*gmail\.compose/i],
     ["a key that is not a key", () => {}, { GOOGLE_PRIVATE_KEY: "abc123" }, /GOOGLE_PRIVATE_KEY.*BEGIN PRIVATE KEY/],
     ["another account's email", () => {}, { GOOGLE_SERVICE_ACCOUNT_EMAIL: "other@x.example" }, /GOOGLE_SERVICE_ACCOUNT_EMAIL/],
     ["an unknown mailbox", () => {}, { GOOGLE_IMPERSONATED_USER: "nobody@operator.example" }, /GOOGLE_IMPERSONATED_USER/],
@@ -131,7 +131,7 @@ describe("Gmail drafts against a strict stand-in", () => {
       "a mailbox without Gmail",
       () => void standin.state.scripted.push({ route: "gmail", reply: { status: 400, body: { error: { code: 400, status: "FAILED_PRECONDITION", message: "Mail service not enabled", errors: [{ reason: "failedPrecondition" }] } } } }),
       {},
-      /Gmail licence|Gmail turned on/i,
+      /Gmail license|Gmail turned on/i,
     ],
     ["too many requests", () => void standin.state.scripted.push({ route: "gmail", reply: { status: 429 } }), {}, /wait/i],
     ["a Google outage", () => void standin.state.scripted.push({ route: "gmail", reply: { status: 503 } }), {}, /try again.*Drafts/i],
@@ -194,5 +194,27 @@ describe("the audit row against a strict stand-in", () => {
     const error = await failureOf(appendAuditRow(["a"]));
     expect(error.message).toMatch(advice);
     expect(standin.state.rows).toEqual([]);
+  });
+});
+
+// The README says drafts are never sent: whatever tried to would be turned away here.
+describe("the stand-in and sending", () => {
+  it.each(["drafts.send", "messages.send"])("refuses %s, signed in as the app signs in", async (method) => {
+    const { createGmailDraft } = await load();
+    const { buildAuth, GMAIL_SCOPES } = await import("@/lib/integrations/google/auth");
+    const { gmail } = await import("@googleapis/gmail");
+    const { users } = gmail({ version: "v1", auth: buildAuth(GMAIL_SCOPES) });
+    await createGmailDraft(letter);
+    const raw = Buffer.from("To: guest@client.example\\r\\n\\r\\nBody").toString("base64url");
+
+    const sending =
+      method === "drafts.send"
+        ? users.drafts.send({ userId: "me", requestBody: { id: "r-1" } })
+        : users.messages.send({ userId: "me", requestBody: { raw } });
+
+    await expect(sending).rejects.toThrow();
+    const [resource, verb] = method.split(".");
+    expect(standin.state.violations).toEqual([`gmail POST /gmail/v1/users/me/${resource}/${verb}`]);
+    expect(standin.state.drafts).toHaveLength(1);
   });
 });

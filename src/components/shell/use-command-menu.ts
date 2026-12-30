@@ -3,7 +3,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { Outcome } from "@/components/actions/call-api";
 import { matchingOptions, type MenuDraft, type Option } from "@/components/shell/command-options";
 
-/** The menu's search, selection and keyboard behaviour. Focus goes back to whatever had it. */
+/** The menu's search, selection and keyboard behavior. Focus goes back to whatever had it. */
 export function useCommandMenu(drafts: MenuDraft[], sample: boolean) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);

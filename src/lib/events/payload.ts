@@ -20,9 +20,9 @@ export const pickValue = (record: Record<string, unknown>, keys: string[]): unkn
     lookup.set(key.toLowerCase().replace(/[^a-z0-9]/g, ""), value);
   }
   for (const key of keys) {
-    const normalised = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
     // Zapier sends unmapped fields as "" or null; both mean the value is absent.
-    const value = lookup.get(normalised);
+    const value = lookup.get(normalized);
     if (value !== undefined && value !== null && value !== "") return value;
   }
   return undefined;

@@ -348,7 +348,7 @@ exports[`calculateQuote > a vehicle that falls back to the sedan 1`] = `
 }"
 `;
 
-exports[`calculateQuote > airport flat rate towards the airport 1`] = `
+exports[`calculateQuote > airport flat rate toward the airport 1`] = `
 "{
   "mode": "airport_flat",
   "modeLabel": "LAS airport flat rate",

@@ -41,7 +41,7 @@ const STRIP_NAMES = new RegExp(
 );
 
 // Ordered: "Lake Las Vegas, Henderson" is the lake, and "Downtown Summerlin" is in Summerlin.
-const CATALOGUE: Array<[RegExp, Area]> = [
+const CATALOG: Array<[RegExp, Area]> = [
   [/\blake las vegas\b/i, { label: "Lake Las Vegas", miles: 23, minutes: 34 }],
   [STRIP_NAMES, STRIP],
   [
@@ -64,4 +64,4 @@ const CATALOGUE: Array<[RegExp, Area]> = [
 ];
 
 export const findArea = (address: string): Area | null =>
-  isOutsideValley(address) ? null : (CATALOGUE.find(([pattern]) => pattern.test(address))?.[1] ?? null);
+  isOutsideValley(address) ? null : (CATALOG.find(([pattern]) => pattern.test(address))?.[1] ?? null);

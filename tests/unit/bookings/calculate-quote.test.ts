@@ -28,7 +28,7 @@ const zeroRates = RULES.map((rule) => ({
 
 const CASES: Array<[string, Partial<QuoteInput>]> = [
   ["airport flat rate with a measured distance", {}],
-  ["airport flat rate towards the airport", { pickupLocation: "Summerlin", dropoffLocation: AIRPORT }],
+  ["airport flat rate toward the airport", { pickupLocation: "Summerlin", dropoffLocation: AIRPORT }],
   ["airport to the convention center, not measured", { dropoffLocation: "Las Vegas Convention Center" }],
   ["airport to airport", { dropoffLocation: "LAS" }],
   ["convention flat rate", { pickupLocation: "Bellagio", dropoffLocation: "LVCC West Hall", quotedFare: 149.55 }],

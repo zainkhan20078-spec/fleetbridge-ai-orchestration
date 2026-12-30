@@ -1,6 +1,6 @@
 /**
  * `npm run check:connections`: one line per connection, using the app's own
- * adapters. Reads only, unless given --send, which writes one labelled test item
+ * adapters. Reads only, unless given --send, which writes one labeled test item
  * to each service. Never prints a key or webhook address.
  */
 import { loadEnvConfig } from "@next/env";

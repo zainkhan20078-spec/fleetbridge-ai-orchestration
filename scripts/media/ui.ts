@@ -58,7 +58,7 @@ async function lift(page: Page, element: Locator, size: { width: number; height?
   return { png: await page.screenshot({ clip: { x: 0, y: 0, width: size.width, height } }), width: size.width, height };
 }
 
-/** The letter and the decision beside it, as the drafts page shows them, on the page colour. */
+/** The letter and the decision beside it, as the drafts page shows them, on the page color. */
 export function decisionView(
   browser: Browser,
   session: Session,

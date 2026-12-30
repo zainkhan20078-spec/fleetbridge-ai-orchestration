@@ -7,7 +7,7 @@ export type Trip = Route & {
   requestedHours: number;
   /** False when the console has no basis for a fare. */
   priceable: boolean;
-  /** Set only where the catalogued miles are true of this trip. */
+  /** Set only where the cataloged miles are true of this trip. */
   miles: { distance: number; minutes: number } | null;
 };
 

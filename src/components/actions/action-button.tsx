@@ -79,7 +79,7 @@ const confirmationFor = (action: Action): { title: string; body: string; action:
 
 /**
  * Renders a button and its result as siblings, so the parent must be a wrapping flex row. The result
- * takes its own line and adds no width, which keeps this button and its neighbours where they are.
+ * takes its own line and adds no width, which keeps this button and its neighbors where they are.
  */
 export function ActionButton({
   action,

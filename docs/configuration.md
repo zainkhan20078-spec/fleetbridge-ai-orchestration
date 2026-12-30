@@ -86,3 +86,15 @@ The sidebar shows Slack as live only when both destinations have a webhook.
 | `AUDIT_LOOKBACK_HOURS` | `24` | Window the daily audit covers. Smallest value 1. |
 
 The operator name, Personal Sedan Services, is set in `src/lib/config.ts`.
+
+## Development tools
+
+Read by the scripts that run on a developer's machine, never by the app in production.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `DEMO_DB_PORT` | any free port | Port of the in-process database started by `npm run demo`. The browser tests set it. |
+| `CAPTURE_PORT` | `3200` | Port of the app that `npm run media` starts to take pictures. |
+| `SANDBOX_PORT` | `4010` | Port of the sandbox's page showing what reached the pretend accounts. |
+| `SANDBOX_CLAUDE_DIR` | empty | When set, each request to the pretend Claude is written to a numbered folder here, and the answer is read from `answer.txt` beside it. |
+| `SANDBOX_CLAUDE_TIMEOUT_MS` | `120000` | How long the pretend Claude waits for that file. |

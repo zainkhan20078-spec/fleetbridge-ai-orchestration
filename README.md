@@ -63,7 +63,7 @@ With Node.js 22 or newer, open <http://localhost:3000> to use it on sample data 
 ## Built to be trusted
 
 - **Drafts are never sent.** The app [creates Gmail drafts](src/lib/integrations/google/gmail.ts) and has no send call; the [test stand-in](tests/helpers/standins/google.ts) refuses any other Gmail request ([test](tests/unit/integrations/google.test.ts)).
-- **The model does no arithmetic.** [Fares are calculated in code](src/lib/bookings/pricing.ts), and a draft that states any other amount is rejected ([test](tests/unit/bookings/letter.test.ts)).
+- **The model does no arithmetic.** [Fares are calculated in code](src/lib/bookings/pricing.ts), and a draft that states any other dollar amount is rejected ([test](tests/unit/bookings/letter.test.ts)).
 - **The same event never writes two letters.** An event is [stored once](src/lib/events/claim.ts) ([test](tests/integration/events/ingest.test.ts)).
 - **Two people cannot both decide.** The status check is [part of the update](src/lib/drafts/reviews.ts) ([test](tests/integration/drafts/review.test.ts)).
 - **Production refuses to run open.** Without a password, [the console answers 503](src/proxy.ts) unless demo mode is on ([test](tests/unit/proxy.test.ts)).

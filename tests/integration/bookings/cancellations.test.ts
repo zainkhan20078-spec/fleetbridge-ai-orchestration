@@ -53,7 +53,7 @@ describe("cancellations", () => {
     expect((await draftFor("b-3")).reviewStatus).toBe("rejected");
   });
 
-  it("processes an unknown reference, then flags a booking that arrives afterwards", async () => {
+  it("processes an unknown reference, then flags a booking that arrives afterward", async () => {
     const result = await send(cancel("c-4", "RES-4"));
     expect(result).toMatchObject({ httpStatus: 202, body: { summary: expect.stringMatching(/no booking/i) } });
     expect((await eventRow("c-4")).status).toBe("processed");

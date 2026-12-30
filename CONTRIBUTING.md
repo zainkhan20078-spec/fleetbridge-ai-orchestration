@@ -76,7 +76,7 @@ The tests run against an in-process Postgres and make no calls to outside servic
 - Add a test for a change in behavior. Do not weaken one to make it pass.
 - After changing `src/db/schema.ts`, run `npm run db:generate` and commit the new file in `drizzle/`.
 - Comments say why, not what.
-- Do not claim in interface text or documentation what the code does not do. Simulated results stay labelled.
+- Do not claim in interface text or documentation what the code does not do. Simulated results stay labeled.
 - Update the documentation and [CHANGELOG.md](CHANGELOG.md) with the change.
 - Never commit secrets or real customer data.
 

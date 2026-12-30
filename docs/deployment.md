@@ -50,7 +50,7 @@ npm run db:migrate
 
 Run it before starting a new version. It applies only what is missing. Back up the database before upgrading. With [Docker](#docker), Compose runs it for you.
 
-Vehicle prices and knowledge documents are inserted on first use if they are missing, and never overwritten afterwards. Check them before going live: the prices are samples for the sample operator, in the `pricing_rules` table, and are changed with SQL.
+Vehicle prices and knowledge documents are inserted on first use if they are missing, and never overwritten afterward. Check them before going live: the prices are samples for the sample operator, in the `pricing_rules` table, and are changed with SQL.
 
 ## Run on Node
 

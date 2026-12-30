@@ -54,7 +54,7 @@ const failureOf = async (promise: Promise<unknown>): Promise<Error> => {
 };
 
 describe("Slack against a strict stand-in", () => {
-  it("sends only what a new incoming webhook honours", async () => {
+  it("sends only what a new incoming webhook honors", async () => {
     await post();
     expect(Object.keys(standin.state.messages[0].payload)).toEqual(["text"]);
   });

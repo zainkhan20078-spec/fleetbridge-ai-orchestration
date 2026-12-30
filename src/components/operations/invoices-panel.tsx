@@ -44,16 +44,7 @@ export function InvoicesPanel({ invoices }: { invoices: InvoiceRow[] }) {
                       {formatUsd(invoice.balanceDue)}
                     </td>
                     <td role="cell" data-label="Days overdue" className="num">
-                      {paid ? (
-                        <>
-                          <span aria-hidden="true" className="text-slate">
-                            —
-                          </span>
-                          <span className="sr-only">None, paid</span>
-                        </>
-                      ) : (
-                        invoice.daysPastDue
-                      )}
+                      {paid ? <span className="sr-only">None, paid</span> : invoice.daysPastDue}
                     </td>
                     <td role="cell" data-label="Status">
                       {paid ? (
