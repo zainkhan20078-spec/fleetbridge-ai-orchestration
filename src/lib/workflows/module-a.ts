@@ -15,7 +15,7 @@ import { fallbackQuoteDraft } from "@/lib/claude/fallbacks";
 import {
   buildQuoteDraftPrompt,
   buildSystemPrompt,
-  emailDraftSchema,
+  quoteDraftSchema,
   type EmailDraft,
 } from "@/lib/claude/prompts";
 import { BRAND } from "@/lib/config";
@@ -43,13 +43,13 @@ export async function runModuleA(input: {
 
   try {
     const knowledge = await loadKnowledgeContext();
-    const { prompt } = buildQuoteDraftPrompt(input.reservation, input.breakdown);
+    const prompt = buildQuoteDraftPrompt(input.reservation, input.breakdown);
     const system = buildSystemPrompt(knowledge);
 
     const { data: draft, meta } = await runClaudeJson<EmailDraft>({
       system,
       prompt,
-      schema: emailDraftSchema,
+      schema: quoteDraftSchema(input.breakdown),
       fallback: () => fallbackQuoteDraft(input.reservation, input.breakdown),
       maxTokens: 1800,
       temperature: 0.35,
@@ -80,6 +80,10 @@ export async function runModuleA(input: {
         providerEventId: input.providerEventId,
         guardrail: input.breakdown.guardrail,
         total: input.breakdown.total,
+        dispatchFare: input.breakdown.dispatchFare,
+        variancePct: input.breakdown.variancePct,
+        reviewReason: input.breakdown.reviewReason,
+        quotable: input.breakdown.quotable,
         riskFlags: draft.risk_flags ?? [],
         internalNote: draft.internal_note ?? "",
         claudeMode: meta.mode,
@@ -96,7 +100,7 @@ export async function runModuleA(input: {
       .set({ status: "quote_drafted" })
       .where(eq(reservations.id, input.reservationRowId));
 
-    const summary = `Quote draft prepared for ${input.reservation.passengerName} · $${input.breakdown.total.toFixed(2)} · guardrail ${input.breakdown.guardrail}`;
+    const summary = `Quote draft prepared for ${input.reservation.passengerName}: $${input.breakdown.total.toFixed(2)}, ${input.breakdown.guardrail === "match" ? "fare matches" : "check the fare"}`;
     await finishRun(run.id, {
       summary,
       meta,

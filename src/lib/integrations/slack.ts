@@ -9,7 +9,7 @@
  * bounded, retried once on transport failure, and validated against Slack's
  * plain-text `ok` response.
  */
-import { SLACK_CONFIG } from "@/lib/config";
+import { BRAND, SLACK_CONFIG } from "@/lib/config";
 
 export type SlackDelivery = {
   mode: "live" | "simulated";
@@ -34,6 +34,10 @@ const resolveWebhook = (target: SlackTarget): string =>
 
 export const resolveChannel = (target: SlackTarget): string =>
   target === "ar" ? SLACK_CONFIG.arChannel : SLACK_CONFIG.dispatchChannel;
+
+/** Keeps customer text from forming `<!channel>` mentions or disguised links. */
+export const escapeSlack = (value: string): string =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -70,7 +74,7 @@ export async function postSlackMessage(input: {
   const payload: Record<string, unknown> = {
     channel,
     text: input.text,
-    username: "PSS Automation",
+    username: "Liveryline",
     icon_emoji: ":black_sedan:",
     ...(input.blocks && input.blocks.length > 0 ? { blocks: input.blocks } : {}),
   };
@@ -118,12 +122,12 @@ export function buildDispatchAuditBlocks(input: {
   return [
     {
       type: "header",
-      text: { type: "plain_text", text: "Daily Dispatch Audit", emoji: false },
+      text: { type: "plain_text", text: "Daily audit", emoji: false },
     },
     {
       type: "context",
       elements: [
-        { type: "mrkdwn", text: `*Personal Sedan Services* · Las Vegas · ${input.auditDate}` },
+        { type: "mrkdwn", text: `*${BRAND.name}*, Las Vegas, ${input.auditDate}` },
       ],
     },
     { type: "divider" },
@@ -133,7 +137,7 @@ export function buildDispatchAuditBlocks(input: {
         { type: "mrkdwn", text: `*Trips*\n${input.totalTrips}` },
         { type: "mrkdwn", text: `*Revenue*\n${input.revenue}` },
         { type: "mrkdwn", text: `*Tone*\n${input.toneScore} / 5` },
-        { type: "mrkdwn", text: `*Response*\n${input.responseGrade}` },
+        { type: "mrkdwn", text: `*Response*\n${escapeSlack(input.responseGrade)}` },
         { type: "mrkdwn", text: `*Anomalies*\n${input.anomalies}` },
         { type: "mrkdwn", text: `*Sheet row*\n${input.sheetReference}` },
       ],
@@ -141,7 +145,7 @@ export function buildDispatchAuditBlocks(input: {
     { type: "divider" },
     {
       type: "section",
-      text: { type: "mrkdwn", text: `*Executive summary*\n${input.summary}` },
+      text: { type: "mrkdwn", text: `*Executive summary*\n${escapeSlack(input.summary)}` },
     },
   ];
 }
@@ -157,8 +161,8 @@ export function buildArEscalationBlocks(input: {
   gmailUrl: string | null;
 }): SlackBlock[] {
   const fields: SlackBlock[] = [
-    { type: "mrkdwn", text: `*Account*\n${input.corporateName}` },
-    { type: "mrkdwn", text: `*Invoice*\n${input.invoiceNumber}` },
+    { type: "mrkdwn", text: `*Account*\n${escapeSlack(input.corporateName)}` },
+    { type: "mrkdwn", text: `*Invoice*\n${escapeSlack(input.invoiceNumber)}` },
     { type: "mrkdwn", text: `*Balance due*\n${input.balanceDue}` },
     { type: "mrkdwn", text: `*Days past due*\n${input.daysPastDue}` },
   ];
@@ -166,14 +170,14 @@ export function buildArEscalationBlocks(input: {
   const blocks: SlackBlock[] = [
     {
       type: "header",
-      text: { type: "plain_text", text: "AR Escalation — Draft Ready", emoji: false },
+      text: { type: "plain_text", text: "AR reminder ready for review", emoji: false },
     },
     {
       type: "context",
       elements: [
         {
           type: "mrkdwn",
-          text: `*Priority* · ${input.escalationLevel.toUpperCase()} · Review before sending`,
+          text: `*Priority*: ${input.escalationLevel.toUpperCase()}. Review before sending.`,
         },
       ],
     },

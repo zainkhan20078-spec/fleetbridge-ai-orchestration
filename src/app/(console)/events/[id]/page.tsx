@@ -1,0 +1,98 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ActionButton } from "@/components/action-button";
+import { eventLabel, eventOutcome, eventSubject, SIGNATURES } from "@/components/labels";
+import { RunsTable } from "@/components/runs-table";
+import { formatFullDateTime, PageHeader, Panel, StatusPill } from "@/components/ui";
+import { getEvent } from "@/lib/queries";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Event" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function Json({ value, label }: { value: unknown; label: string }) {
+  return (
+    <pre className="code-block max-h-[440px]" tabIndex={0} aria-label={label}>
+      {JSON.stringify(value, null, 2)}
+    </pre>
+  );
+}
+
+export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const { event, runs, artifacts } = await getEvent(id);
+  if (!event) notFound();
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={eventLabel(event.eventType)}
+        description={`${eventSubject(event) === "Not read" ? "Received" : `${eventSubject(event)}, received`} ${formatFullDateTime(event.receivedAt)}.`}
+        actions={
+          <>
+            <Link href="/events" className="btn btn-secondary">
+              Back to events
+            </Link>
+            <ActionButton
+              action={{ type: "replay", eventId: event.id }}
+              label="Replay event"
+              busyLabel="Replaying"
+              variant="primary"
+            />
+          </>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <StatusPill status={event.status} />
+        <span>{eventOutcome(event)}</span>
+        <span className="text-slate">{SIGNATURES[event.signatureStatus] ?? event.signatureStatus}</span>
+        <span className="break-all font-mono text-[13px] text-slate">{event.eventId}</span>
+      </div>
+      {event.error ? (
+        <p className="max-w-[68ch] break-words rounded-md bg-bad-wash p-3 font-semibold text-bad">{event.error}</p>
+      ) : null}
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="Payload as received">
+          <Json value={event.payload} label="Payload as received" />
+        </Panel>
+        <Panel title="Normalized data">
+          {event.normalized ? (
+            <Json value={event.normalized} label="Normalized data" />
+          ) : (
+            <p className="text-slate">Nothing was stored. The payload did not pass validation.</p>
+          )}
+        </Panel>
+      </div>
+
+      <Panel title="Workflow runs" bodyClassName="">
+        {runs.length === 0 ? (
+          <p className="p-5 text-slate">No workflow ran for this event.</p>
+        ) : (
+          <RunsTable runs={runs} label="Workflow runs" showWorkflow />
+        )}
+      </Panel>
+
+      <Panel title="Results">
+        {artifacts.length === 0 ? (
+          <p className="text-slate">This event produced no draft or message.</p>
+        ) : (
+          <ul className="space-y-2">
+            {artifacts.map((artifact) => (
+              <li key={artifact.id} className="flex flex-wrap items-center gap-3">
+                <Link href={`/outbox?artifact=${artifact.id}`} className="link min-w-0 break-words">
+                  {artifact.title}
+                </Link>
+                {artifact.mode === "simulated" ? <StatusPill status="simulated" /> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}

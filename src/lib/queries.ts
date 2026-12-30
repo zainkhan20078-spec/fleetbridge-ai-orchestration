@@ -2,7 +2,7 @@
  * Read model for the operations console. All queries are intentionally explicit
  * so the dashboard cost stays predictable as volume grows.
  */
-import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   artifacts,
@@ -10,6 +10,7 @@ import {
   dispatchAudits,
   invoices,
   knowledgeDocuments,
+  knowledgeRevisions,
   pricingRules,
   reservations,
   shifts,
@@ -24,6 +25,17 @@ export type RunRow = typeof workflowRuns.$inferSelect;
 export type ArtifactRow = typeof artifacts.$inferSelect;
 
 const since24h = (): Date => new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+const rowLimit = (limit: number | undefined, fallback: number): number =>
+  limit !== undefined && Number.isFinite(limit) && limit >= 1 ? Math.min(Math.floor(limit), 500) : fallback;
+
+/** Case-insensitive substring match across columns, with LIKE wildcards taken literally. */
+const search = (q: string | undefined, columns: Array<AnyColumn | SQL>): SQL | undefined => {
+  const term = q?.trim();
+  if (!term) return undefined;
+  const pattern = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+  return or(...columns.map((column) => ilike(column, pattern)));
+};
 
 const scalar = async (query: Promise<Array<{ value: number | string | null }>>): Promise<number> => {
   const [row] = await query;
@@ -41,6 +53,7 @@ export type DashboardMetrics = {
   avgLatencyMs: number;
   tokensUsed: number;
   drafts: number;
+  pendingReview: number;
   slackMessages: number;
   auditRows: number;
   escalatedInvoices: number;
@@ -75,6 +88,7 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
     revenue,
     quotes,
     knowledge,
+    pendingReview,
   ] = await Promise.all([
     scalar(db.select({ value: count() }).from(webhookEvents).where(gte(webhookEvents.receivedAt, window))),
     scalar(
@@ -134,6 +148,7 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
         .from(knowledgeDocuments)
         .where(eq(knowledgeDocuments.isActive, true)),
     ),
+    scalar(db.select({ value: count() }).from(artifacts).where(eq(artifacts.reviewStatus, "pending"))),
   ]);
 
   return {
@@ -146,6 +161,7 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
     avgLatencyMs: Math.round(avgLatency),
     tokensUsed: Math.round(tokens),
     drafts,
+    pendingReview,
     slackMessages,
     auditRows,
     escalatedInvoices,
@@ -159,9 +175,27 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
   };
 }
 
-export async function listEvents(limit = 40): Promise<EventRow[]> {
+export async function listEvents(
+  filter: { limit?: number; status?: string; eventType?: string; q?: string } = {},
+): Promise<EventRow[]> {
   await ensureSeeded();
-  return db.select().from(webhookEvents).orderBy(desc(webhookEvents.receivedAt)).limit(limit);
+  return db
+    .select()
+    .from(webhookEvents)
+    .where(
+      and(
+        filter.status ? eq(webhookEvents.status, filter.status) : undefined,
+        filter.eventType ? eq(webhookEvents.eventType, filter.eventType) : undefined,
+        search(filter.q, [
+          webhookEvents.eventId,
+          webhookEvents.eventType,
+          webhookEvents.error,
+          sql`${webhookEvents.payload}::text`,
+        ]),
+      ),
+    )
+    .orderBy(desc(webhookEvents.receivedAt))
+    .limit(rowLimit(filter.limit, 40));
 }
 
 export async function getEvent(id: string): Promise<{
@@ -189,9 +223,21 @@ export async function getEvent(id: string): Promise<{
   return { event, runs, artifacts: relatedArtifacts };
 }
 
-export async function listRuns(limit = 40): Promise<RunRow[]> {
+export async function listRuns(
+  filter: { limit?: number; module?: string; status?: string } = {},
+): Promise<RunRow[]> {
   await ensureSeeded();
-  return db.select().from(workflowRuns).orderBy(desc(workflowRuns.startedAt)).limit(limit);
+  return db
+    .select()
+    .from(workflowRuns)
+    .where(
+      and(
+        filter.module ? eq(workflowRuns.module, filter.module) : undefined,
+        filter.status ? eq(workflowRuns.status, filter.status) : undefined,
+      ),
+    )
+    .orderBy(desc(workflowRuns.startedAt))
+    .limit(rowLimit(filter.limit, 40));
 }
 
 export async function getRun(id: string): Promise<{
@@ -209,9 +255,58 @@ export async function getRun(id: string): Promise<{
   return { run, artifacts: rows };
 }
 
-export async function listArtifacts(limit = 60): Promise<ArtifactRow[]> {
+export async function listArtifacts(
+  filter: { limit?: number; kind?: string; reviewStatus?: string; q?: string; order?: "oldest" | "newest" } = {},
+): Promise<ArtifactRow[]> {
   await ensureSeeded();
-  return db.select().from(artifacts).orderBy(desc(artifacts.createdAt)).limit(limit);
+  return db
+    .select()
+    .from(artifacts)
+    .where(
+      and(
+        filter.kind ? eq(artifacts.kind, filter.kind) : undefined,
+        filter.reviewStatus ? eq(artifacts.reviewStatus, filter.reviewStatus) : undefined,
+        search(filter.q, [artifacts.title, artifacts.body, artifacts.target, artifacts.reference]),
+      ),
+    )
+    .orderBy(filter.order === "oldest" ? asc(artifacts.createdAt) : desc(artifacts.createdAt))
+    .limit(rowLimit(filter.limit, 60));
+}
+
+export async function countArtifacts(): Promise<{
+  total: number;
+  byKind: Record<string, number>;
+  pendingReview: number;
+  byReviewStatus: Record<string, number>;
+}> {
+  await ensureSeeded();
+  const rows = await db
+    .select({ kind: artifacts.kind, reviewStatus: artifacts.reviewStatus, value: count() })
+    .from(artifacts)
+    .groupBy(artifacts.kind, artifacts.reviewStatus);
+  const tally = (key: "kind" | "reviewStatus") =>
+    rows.reduce<Record<string, number>>((totals, row) => {
+      totals[row[key]] = (totals[row[key]] ?? 0) + row.value;
+      return totals;
+    }, {});
+  const byReviewStatus = tally("reviewStatus");
+  return {
+    total: rows.reduce((sum, row) => sum + row.value, 0),
+    byKind: tally("kind"),
+    pendingReview: byReviewStatus.pending ?? 0,
+    byReviewStatus,
+  };
+}
+
+export async function listKnowledgeRevisions(
+  slug: string,
+): Promise<Array<typeof knowledgeRevisions.$inferSelect>> {
+  await ensureSeeded();
+  return db
+    .select()
+    .from(knowledgeRevisions)
+    .where(eq(knowledgeRevisions.slug, slug))
+    .orderBy(desc(knowledgeRevisions.version));
 }
 
 export async function getArtifact(id: string): Promise<ArtifactRow | null> {

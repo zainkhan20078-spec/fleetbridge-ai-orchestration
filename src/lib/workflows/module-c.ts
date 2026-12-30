@@ -7,7 +7,7 @@
  *   → Google Sheets row appended
  *   → executive summary posted to #daily-dispatch-log
  */
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   artifacts,
@@ -29,8 +29,9 @@ import {
 import { BRAND, SLACK_CONFIG, WORKFLOW_CONFIG } from "@/lib/config";
 import { recordArtifact } from "@/lib/artifacts";
 import { appendAuditRow } from "@/lib/integrations/google";
-import { buildDispatchAuditBlocks, postSlackMessage, resolveChannel } from "@/lib/integrations/slack";
+import { buildDispatchAuditBlocks, escapeSlack, postSlackMessage, resolveChannel } from "@/lib/integrations/slack";
 import { formatUsd } from "@/lib/pricing";
+import { formatDateTime, formatDay, localDateKey } from "@/lib/time";
 import { failRun, finishRun, loadKnowledgeContext, startRun, type RunMode } from "@/lib/workflows/shared";
 
 /** Fixed column contract for the `Daily Dispatch Audit` sheet tab. */
@@ -62,15 +63,13 @@ const sheetCell = (value: string | number): string | number => {
   return /^[=+\-@]/.test(value) ? `'${value}` : value;
 };
 
-const countRows = async (rowCount: number): Promise<number> => rowCount;
-
 /** Build the last-24h dispatch batch from Postgres. */
 export async function buildDispatchBatch(lookbackHours = WORKFLOW_CONFIG.auditLookbackHours): Promise<DispatchBatch> {
   const since = new Date(Date.now() - lookbackHours * 60 * 60 * 1000);
   const until = new Date();
   const arChannel = resolveChannel("ar");
 
-  const [comms, shiftRows, quoteCount, draftCount, arCount, failedCount] = await Promise.all([
+  const [comms, shiftRows, quoteCount, draftCount, arCount, failedCount, shiftTotals, commTotals] = await Promise.all([
     db
       .select()
       .from(communicationLogs)
@@ -100,6 +99,20 @@ export async function buildDispatchBatch(lookbackHours = WORKFLOW_CONFIG.auditLo
       .select({ value: count() })
       .from(webhookEvents)
       .where(and(eq(webhookEvents.status, "failed"), gte(webhookEvents.receivedAt, since))),
+    db
+      .select({
+        trips: sql<string>`coalesce(sum(${shifts.tripsCompleted}), 0)`,
+        revenue: sql<string>`coalesce(sum(${shifts.totalRevenue}), 0)`,
+      })
+      .from(shifts)
+      .where(gte(shifts.completedAt, since)),
+    db
+      .select({
+        value: count(),
+        averageSeconds: sql<string>`coalesce(round(avg(${communicationLogs.responseTimeSeconds})), 0)`,
+      })
+      .from(communicationLogs)
+      .where(and(gte(communicationLogs.receivedAt, since), inArray(communicationLogs.channel, ["email", "phone"]))),
   ]);
 
   return {
@@ -132,11 +145,17 @@ export async function buildDispatchBatch(lookbackHours = WORKFLOW_CONFIG.auditLo
       incident_flags: row.incidentFlags,
       completed_at: row.completedAt.toISOString(),
     })),
+    totals: {
+      total_trips: Number(shiftTotals[0].trips),
+      revenue: Number(shiftTotals[0].revenue),
+      inquiries: commTotals[0].value,
+      average_response_seconds: Number(commTotals[0].averageSeconds),
+    },
     operational_context: {
-      quotes_processed: await countRows(quoteCount[0]?.value ?? 0),
-      drafts_created: await countRows(draftCount[0]?.value ?? 0),
-      ar_escalations: await countRows(arCount[0]?.value ?? 0),
-      failed_events: await countRows(failedCount[0]?.value ?? 0),
+      quotes_processed: quoteCount[0]?.value ?? 0,
+      drafts_created: draftCount[0]?.value ?? 0,
+      ar_escalations: arCount[0]?.value ?? 0,
+      failed_events: failedCount[0]?.value ?? 0,
     },
   };
 }
@@ -160,9 +179,9 @@ export async function runModuleC(input: {
     const batch = input.batch ?? (await buildDispatchBatch());
     const knowledge = await loadKnowledgeContext();
     const system = buildSystemPrompt(knowledge);
-    const { prompt } = buildDailyAuditPrompt(batch);
+    const prompt = buildDailyAuditPrompt(batch);
 
-    const { data: audit, meta } = await runClaudeJson<DispatchAuditOutput>({
+    const { data: composed, meta } = await runClaudeJson<DispatchAuditOutput>({
       system,
       prompt,
       schema: dispatchAuditSchema,
@@ -171,15 +190,28 @@ export async function runModuleC(input: {
       temperature: 0.2,
     });
 
-    const auditDateIso = new Date().toISOString();
+    // The model never does arithmetic: its figures are replaced with the computed ones.
+    const audit: DispatchAuditOutput = {
+      ...composed,
+      response_time: { ...composed.response_time, average_seconds: batch.totals.average_response_seconds },
+      kpis: {
+        total_trips: batch.totals.total_trips,
+        revenue_estimate: batch.totals.revenue,
+        inquiries: batch.totals.inquiries,
+        drafts_created: batch.operational_context.drafts_created,
+      },
+    };
+
+    const auditedAt = new Date();
+    const auditDay = formatDay(auditedAt);
     const critical = audit.anomalies.filter((item) => item.severity === "critical").length;
     const elevated = audit.anomalies.filter((item) => item.severity === "elevated").length;
     const watch = audit.anomalies.filter((item) => item.severity === "watch").length;
 
     const row: Array<string | number> = [
-      auditDateIso,
-      batch.windowStart,
-      batch.windowEnd,
+      localDateKey(auditedAt),
+      formatDateTime(new Date(batch.windowStart)),
+      formatDateTime(new Date(batch.windowEnd)),
       audit.kpis.total_trips,
       Math.round(audit.kpis.revenue_estimate * 100) / 100,
       audit.kpis.inquiries,
@@ -205,7 +237,7 @@ export async function runModuleC(input: {
       kind: "sheets_row",
       provider: "google",
       target: sheetDelivery.target,
-      title: `Daily dispatch audit — ${new Date(auditDateIso).toLocaleDateString("en-US")}`,
+      title: `Daily audit, ${auditDay}`,
       body: JSON.stringify(
         Object.fromEntries(AUDIT_SHEET_COLUMNS.map((column, index) => [column, row[index]])),
         null,
@@ -228,18 +260,13 @@ export async function runModuleC(input: {
       },
     });
 
-    const executiveText = `Daily Dispatch Audit · ${new Date(auditDateIso).toLocaleDateString("en-US")} · ${audit.kpis.total_trips} trips · ${formatUsd(audit.kpis.revenue_estimate)} · tone ${audit.tone.score}/5 · ${audit.anomalies.length} anomalies\n${audit.executive_summary}`;
+    const executiveText = `Daily audit, ${auditDay}: ${audit.kpis.total_trips} trips, ${formatUsd(audit.kpis.revenue_estimate)}, tone ${audit.tone.score}/5, ${audit.anomalies.length} anomalies\n${audit.executive_summary}`;
 
     const slack = await postSlackMessage({
       target: "dispatch",
-      text: executiveText,
+      text: escapeSlack(executiveText),
       blocks: buildDispatchAuditBlocks({
-        auditDate: new Date(auditDateIso).toLocaleDateString("en-US", {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        }),
+        auditDate: auditDay,
         totalTrips: audit.kpis.total_trips,
         revenue: formatUsd(audit.kpis.revenue_estimate),
         toneScore: audit.tone.score.toFixed(1),
@@ -255,7 +282,7 @@ export async function runModuleC(input: {
       kind: "slack_message",
       provider: "slack",
       target: slack.channel || SLACK_CONFIG.dispatchChannel,
-      title: `Daily dispatch executive summary — ${new Date(auditDateIso).toLocaleDateString("en-US")}`,
+      title: `Daily audit summary, ${auditDay}`,
       body: executiveText,
       reference: slack.reference,
       url: null,
@@ -271,22 +298,16 @@ export async function runModuleC(input: {
 
     await db.insert(dispatchAudits).values({
       runId: run.id,
-      auditDate: new Date(auditDateIso),
+      auditDate: auditedAt,
       toneScore: audit.tone.score.toFixed(1),
       responseTimeGrade: audit.response_time.grade,
       overallScore: audit.overall_score.toFixed(1),
-      kpis: {
-        ...batch.operational_context,
-        total_trips: audit.kpis.total_trips,
-        revenue_estimate: audit.kpis.revenue_estimate,
-        inquiries: audit.kpis.inquiries,
-        drafts_created: audit.kpis.drafts_created,
-      },
+      kpis: { ...batch.operational_context, ...audit.kpis },
       anomalies: audit.anomalies,
       narrative: audit.executive_summary,
     });
 
-    const summary = `Daily audit complete · ${audit.kpis.total_trips} trips · ${formatUsd(audit.kpis.revenue_estimate)} · tone ${audit.tone.score}/5 · ${audit.anomalies.length} anomalies`;
+    const summary = `Daily audit complete: ${audit.kpis.total_trips} trips, ${formatUsd(audit.kpis.revenue_estimate)}, tone ${audit.tone.score}/5, ${audit.anomalies.length} anomalies`;
     await finishRun(run.id, {
       summary,
       meta,
@@ -304,7 +325,7 @@ export async function runModuleC(input: {
 
     return { runId: run.id, status: "succeeded", mode: meta.mode, summary, audit, batch };
   } catch (error) {
-    await failRun(run.id, error, `Daily dispatch audit failed for ${BRAND.name}.`);
+    await failRun(run.id, error, `Daily audit failed for ${BRAND.name}.`);
     throw error;
   }
 }

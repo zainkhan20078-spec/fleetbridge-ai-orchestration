@@ -1,12 +1,12 @@
 /**
  * Shared workflow primitives: run lifecycle accounting and knowledge loading.
  */
-import { and, asc, eq, isNotNull, desc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { knowledgeDocuments, webhookEvents, workflowRuns } from "@/db/schema";
+import { knowledgeDocuments, workflowRuns } from "@/db/schema";
+import { ensureSeeded } from "@/lib/bootstrap";
 import type { ClaudeMeta } from "@/lib/claude/client";
 import type { KnowledgeContext } from "@/lib/claude/prompts";
-import { getPricingRules, normaliseRule, type PricingRule } from "@/lib/pricing";
 
 export type RunMode = "live" | "simulated" | "degraded";
 export type WorkflowModule = "A" | "B" | "C";
@@ -30,9 +30,6 @@ export async function startRun(input: {
   return row;
 }
 
-const clampMode = (mode: ClaudeMeta["mode"]): RunMode =>
-  mode === "live" ? "live" : mode === "degraded" ? "degraded" : "simulated";
-
 export async function finishRun(
   runId: string,
   input: {
@@ -45,7 +42,7 @@ export async function finishRun(
     .update(workflowRuns)
     .set({
       status: "succeeded",
-      mode: clampMode(input.meta.mode),
+      mode: input.meta.mode,
       model: input.meta.model,
       latencyMs: input.meta.latencyMs,
       inputTokens: input.meta.inputTokens,
@@ -85,6 +82,7 @@ export async function skipRun(
 
 /** Active Claude Project knowledge, ordered instructions first. */
 export async function loadKnowledgeContext(): Promise<KnowledgeContext[]> {
+  await ensureSeeded();
   const rows = await db
     .select({
       slug: knowledgeDocuments.slug,
@@ -99,40 +97,3 @@ export async function loadKnowledgeContext(): Promise<KnowledgeContext[]> {
   return rows.map((row) => ({ slug: row.slug, name: row.name, xmlContent: row.xmlContent }));
 }
 
-export async function loadPricingRules(): Promise<PricingRule[]> {
-  return getPricingRules();
-}
-
-export async function markEvent(
-  eventRowId: string,
-  patch: {
-    status: "processed" | "failed" | "skipped";
-    routing?: string;
-    error?: string | null;
-    normalized?: Record<string, unknown>;
-  },
-): Promise<void> {
-  await db
-    .update(webhookEvents)
-    .set({
-      status: patch.status,
-      routing: patch.routing,
-      error: patch.error ?? null,
-      normalized: patch.normalized,
-      processedAt: new Date(),
-      attempts: 1,
-    })
-    .where(eq(webhookEvents.id, eventRowId));
-}
-
-export async function findEventsPending(): Promise<Array<typeof webhookEvents.$inferSelect>> {
-  return db
-    .select()
-    .from(webhookEvents)
-    .where(and(eq(webhookEvents.status, "failed"), isNotNull(webhookEvents.id)))
-    .orderBy(desc(webhookEvents.receivedAt))
-    .limit(20);
-}
-
-export const rulesAsObject = (rules: PricingRule[]): Record<string, unknown>[] =>
-  rules.map((rule) => ({ ...normaliseRule(rule) }));

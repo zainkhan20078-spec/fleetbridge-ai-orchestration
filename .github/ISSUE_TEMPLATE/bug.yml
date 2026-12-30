@@ -1,0 +1,37 @@
+name: Bug report
+description: Something does not work as the documentation says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Leave out secrets and customer data. Report security problems as described in SECURITY.md.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Say whether it happens in the demo (npm run demo).
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version, Node version, operating system and browser
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server or browser log
+      render: text

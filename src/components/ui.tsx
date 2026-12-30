@@ -1,17 +1,24 @@
 import type { ReactNode } from "react";
+import { BRAND } from "@/lib/config";
 
-const GOOD = new Set([
-  "processed",
-  "succeeded",
-  "live",
-  "verified",
-  "escalated",
-  "quote_drafted",
-  "sent",
-  "ok",
-]);
-const WARN = new Set(["received", "running", "tracked", "unverified", "pending", "monitor", "ar-monitor"]);
-const BAD = new Set(["failed", "invalid", "error", "critical"]);
+const GOOD = new Set(["processed", "succeeded", "live", "verified", "approved", "quote_drafted", "ok"]);
+const ATTENTION = new Set(["received", "running", "unverified", "pending", "review", "degraded", "escalated"]);
+const BAD = new Set(["failed", "invalid", "error", "critical", "rejected"]);
+
+const TONES = {
+  good: "bg-good-wash text-good",
+  attention: "bg-lamp-wash text-lamp-ink",
+  bad: "bg-bad-wash text-bad",
+  neutral: "bg-page text-slate",
+} as const;
+
+const toneFor = (status: string): keyof typeof TONES => {
+  const key = status.toLowerCase();
+  if (BAD.has(key)) return "bad";
+  if (GOOD.has(key)) return "good";
+  if (ATTENTION.has(key)) return "attention";
+  return "neutral";
+};
 
 const sentence = (value: string): string => {
   const text = value.replace(/[_-]/g, " ");
@@ -19,33 +26,18 @@ const sentence = (value: string): string => {
 };
 
 export function StatusPill({ status, label }: { status: string; label?: string }) {
-  const key = status.toLowerCase();
-  const tone = BAD.has(key)
-    ? "border-bad/40 bg-bad/10 text-bad"
-    : GOOD.has(key)
-      ? "border-good/40 bg-good/10 text-good"
-      : WARN.has(key)
-        ? "border-warn/40 bg-warn/10 text-warn"
-        : "border-hairline bg-white/[0.03] text-muted";
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[12px] whitespace-nowrap ${tone}`}
+      className={`inline-block whitespace-nowrap rounded px-2 py-0.5 text-[13px] font-semibold ${TONES[toneFor(status)]}`}
     >
-      <span className="h-1 w-1 rounded-full bg-current" />
       {sentence(label ?? status)}
     </span>
   );
 }
 
-export function Badge({ children, tone = "gold" }: { children: ReactNode; tone?: "gold" | "slate" }) {
+export function Badge({ children }: { children: ReactNode }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-sm border px-2 py-[3px] text-[12px] whitespace-nowrap ${
-        tone === "gold"
-          ? "border-gold-soft/50 bg-gold/10 text-gold"
-          : "border-hairline bg-white/[0.03] text-muted"
-      }`}
-    >
+    <span className="inline-block whitespace-nowrap rounded border border-line px-2 py-0.5 text-[13px] text-slate">
       {children}
     </span>
   );
@@ -61,42 +53,34 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="fade-in">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="display text-[clamp(1.75rem,3.4vw,2.5rem)] leading-[1.08] text-ivory">{title}</h1>
-          <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-muted">{description}</p>
-        </div>
-        {actions ? <div className="flex flex-wrap items-start gap-2 sm:shrink-0 sm:flex-nowrap">{actions}</div> : null}
+    <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="break-words text-[32px] font-extrabold leading-tight tracking-[-0.02em]">{title}</h1>
+        <p className="mt-1 max-w-[68ch] text-slate">{description}</p>
       </div>
-      <div className="gold-rule mt-5" />
+      {actions ? <div className="flex flex-wrap items-start gap-2 sm:shrink-0 sm:justify-end sm:[&>p]:text-right">{actions}</div> : null}
     </header>
   );
 }
 
 export function Panel({
   title,
-  eyebrow,
   action,
   children,
   className = "",
-  bodyClassName = "p-4 sm:p-5",
+  bodyClassName = "p-5",
 }: {
   title?: string;
-  eyebrow?: string;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
 }) {
   return (
-    <section className={`panel ${className}`}>
+    <section className={`panel min-w-0 ${className}`}>
       {title || action ? (
-        <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3 sm:px-5">
-          <div>
-            {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-            {title ? <h2 className="display text-[18px] text-ivory">{title}</h2> : null}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+          {title ? <h2 className="text-lg font-bold leading-snug">{title}</h2> : null}
           {action}
         </div>
       ) : null}
@@ -105,79 +89,56 @@ export function Panel({
   );
 }
 
-export function Metric({
-  label,
-  value,
-  hint,
-  accent = false,
+/** Related figures read as one ruled strip rather than separate cards. */
+export function FigureStrip({
+  items,
 }: {
-  label: string;
-  value: string | number;
-  hint?: string;
-  accent?: boolean;
+  items: Array<{ label: string; value: string | number; hint?: string }>;
 }) {
   return (
-    <div className="panel-flat p-3.5">
-      <p className="text-[13px] text-muted">{label}</p>
-      <p className={`stat-value mt-2 ${accent ? "text-gold" : "text-ivory"}`}>{value}</p>
-      {hint ? <p className="mono mt-1.5 text-[12px] leading-relaxed text-[#71777f]">{hint}</p> : null}
-    </div>
+    <dl className="panel grid grid-cols-2 gap-px overflow-hidden bg-line lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+      {items.map((item) => (
+        <div key={item.label} className="bg-surface px-5 py-4 last:odd:col-span-2 lg:last:odd:col-span-1">
+          <dt className="text-sm text-slate">{item.label}</dt>
+          <dd className="mt-0.5 text-2xl font-bold leading-tight">{item.value}</dd>
+          {item.hint ? <dd className="mt-0.5 text-[13px] text-slate">{item.hint}</dd> : null}
+        </div>
+      ))}
+    </dl>
   );
 }
 
 export function Field({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
-    <div className="flex flex-col gap-1 border-b border-[#1b1e23] py-2 last:border-b-0">
-      <span className="text-[12px] font-semibold text-[#71777f]">{label}</span>
-      <span className={`text-[13px] leading-relaxed text-ivory ${mono ? "mono text-[12px]" : ""}`}>{value}</span>
+    <div className="border-b border-line py-2.5 last:border-b-0">
+      <p className="text-[13px] text-slate">{label}</p>
+      <div className={`break-words ${mono ? "font-mono text-[13px]" : "font-semibold"}`}>{value}</div>
     </div>
   );
 }
 
-export function Empty({ title, body }: { title: string; body: string }) {
+export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="rounded-sm border border-dashed border-hairline px-4 py-8 text-center">
-      <p className="display text-[15px] text-ivory">{title}</p>
-      <p className="mx-auto mt-2 max-w-md text-[12px] leading-relaxed text-muted">{body}</p>
+    <div className="px-5 py-10 text-center">
+      <p className="text-lg font-bold">{title}</p>
+      <p className="mx-auto mt-1 max-w-[52ch] text-slate">{body}</p>
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
 
-export const formatDateTime = (value: Date | string | null | undefined): string => {
-  if (!value) return "—";
+const format = (value: Date | string | null | undefined, options: Intl.DateTimeFormatOptions): string => {
+  if (!value) return "Not recorded";
   const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Los_Angeles",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
+  if (Number.isNaN(date.getTime())) return "Not recorded";
+  return new Intl.DateTimeFormat("en-US", { timeZone: BRAND.timezone, ...options }).format(date);
 };
 
-export const formatWindow = (value: Date | string | null | undefined): string => {
-  if (!value) return "—";
-  const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Los_Angeles",
-    month: "numeric",
-    day: "numeric",
-    year: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
-};
+export const formatDateTime = (value: Date | string | null | undefined): string =>
+  format(value, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export const formatFullDateTime = (value: Date | string | null | undefined): string => {
-  if (!value) return "—";
-  const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Los_Angeles",
+export const formatFullDateTime = (value: Date | string | null | undefined): string =>
+  format(value, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -185,5 +146,4 @@ export const formatFullDateTime = (value: Date | string | null | undefined): str
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
-  }).format(date);
-};
+  });

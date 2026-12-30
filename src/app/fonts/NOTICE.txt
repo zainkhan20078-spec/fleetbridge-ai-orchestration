@@ -1,0 +1,5 @@
+Overpass
+Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
+
+Licensed under the SIL Open Font License, Version 1.1.
+License text: OFL.txt in this folder, from https://openfontlicense.org

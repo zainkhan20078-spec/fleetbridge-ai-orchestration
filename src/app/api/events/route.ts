@@ -1,12 +1,16 @@
 /** GET /api/events — recent webhook deliveries with normalized routing state. */
-import { ok } from "@/lib/api";
+import { ok, parseLimit } from "@/lib/api";
 import { listEvents } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 40), 1), 200);
-  const events = await listEvents(limit);
+  const params = new URL(request.url).searchParams;
+  const events = await listEvents({
+    limit: parseLimit(params.get("limit"), 40),
+    status: params.get("status") || undefined,
+    eventType: params.get("eventType") || undefined,
+    q: params.get("q") || undefined,
+  });
   return ok({ ok: true, count: events.length, events });
 }

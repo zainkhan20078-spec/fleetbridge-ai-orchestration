@@ -8,7 +8,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { webhookEvents } from "@/db/schema";
-import { fail, ok } from "@/lib/api";
+import { fail, isUuid } from "@/lib/api";
 import { ingestWebhook } from "@/lib/pipeline";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const { id } = await context.params;
+  if (!isUuid(id)) return fail("not_found", "Event not found.", 404);
   const [event] = await db.select().from(webhookEvents).where(eq(webhookEvents.id, id)).limit(1);
 
   if (!event) return fail("not_found", "Event not found.", 404);
@@ -32,7 +33,7 @@ export async function POST(
 
   const result = await ingestWebhook({
     rawBody: JSON.stringify(replayBody),
-    headers: new Headers({ "content-type": "application/json", "x-pss-replay": event.id }),
+    headers: new Headers({ "content-type": "application/json" }),
     transport: "simulator",
   });
 

@@ -47,6 +47,7 @@ export async function recordArtifact(input: {
       reference: input.reference,
       url: input.url,
       mode: input.mode,
+      reviewStatus: input.kind === "gmail_draft" ? "pending" : "not_required",
       metadata: input.metadata ?? {},
     })
     .returning();
