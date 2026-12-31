@@ -1,0 +1,30 @@
+/*
+ * What every picture shares. Sizes are CSS pixels on an 8px grid; files are 2x.
+ * The coachline is two 4px pinstripes 4px apart, the same in every picture.
+ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100vw; height: 100vh; overflow: hidden; }
+body {
+  position: relative;
+  font-family: Overpass, sans-serif;
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+img { display: block; }
+
+.coachline {
+  position: absolute;
+  border: 0 solid var(--color-lamp);
+}
+.coachline.across { left: 0; right: 0; height: 12px; border-width: 4px 0; }
+.coachline.down { top: 0; bottom: 0; width: 12px; border-width: 0 4px; }
+
+/* Real UI: square to the grid, with one soft contact shadow. */
+.ui {
+  position: absolute;
+  overflow: hidden;
+  box-shadow: 0 16px 24px -16px rgb(0 0 0 / 0.55);
+}
+
+h1, h2 { font-weight: 800; letter-spacing: -0.02em; }

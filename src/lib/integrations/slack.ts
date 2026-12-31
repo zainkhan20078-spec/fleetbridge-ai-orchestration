@@ -1,17 +1,6 @@
-/**
- * Slack delivery adapter.
- *
- * Two logical channels are used:
- *   - #ar-alerts           (accounts receivable escalation, Module B)
- *   - #daily-dispatch-log  (executive dispatch audit, Module C)
- *
- * Incoming webhooks are used so no bot token is required. Requests are timeout
- * bounded, retried once on transport failure, and validated against Slack's
- * plain-text `ok` response.
- */
-import { BRAND, SLACK_CONFIG } from "@/lib/config";
+import { SLACK_CONFIG } from "@/lib/config";
 
-export type SlackDelivery = {
+type SlackDelivery = {
   mode: "live" | "simulated";
   reference: string;
   channel: string;
@@ -19,7 +8,7 @@ export type SlackDelivery = {
 };
 
 export class SlackIntegrationError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  constructor(message: string) {
     super(message);
     this.name = "SlackIntegrationError";
   }
@@ -41,28 +30,71 @@ export const escapeSlack = (value: string): string =>
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function postOnce(
-  webhookUrl: string,
-  payload: Record<string, unknown>,
-): Promise<Response> {
-  return fetch(webhookUrl, {
+const TIMEOUT_MS = 8000;
+
+/** The longest a 429's Retry-After is waited out inside a request. */
+const MAX_WAIT_MS = 10_000;
+
+const variable = (target: SlackTarget): string =>
+  target === "ar" ? "SLACK_AR_WEBHOOK_URL (or SLACK_WEBHOOK_URL)" : "SLACK_DISPATCH_WEBHOOK_URL (or SLACK_WEBHOOK_URL)";
+
+/** What the owner should do about Slack's answer. Never contains the address. */
+export function advice(target: SlackTarget, status: number, body: string): string {
+  const replace = `create a new incoming webhook in your Slack app and put it in ${variable(target)}`;
+  // Only Slack's own short codes are repeated.
+  const code = /^[a-z_]{1,60}$/.test(body) ? body : `HTTP ${status}`;
+  if (status === 429) return "Slack says there have been too many messages. Wait a minute and try again.";
+  if (status >= 500) return `Slack had a problem (${code}). Check the channel before trying again, then wait a few minutes.`;
+  if (code === "channel_is_archived") return `The channel is archived (${code}). Unarchive it, or ${replace}.`;
+  if (code === "channel_not_found") return `The channel no longer exists (${code}): ${replace} for a channel that does.`;
+  if (/action_prohibited|posting_to_general_channel_denied|team_disabled/.test(code)) {
+    return `Slack refused the post (${code}). Ask your Slack workspace admin to allow it, or choose another channel.`;
+  }
+  if (/invalid_payload|invalid_blocks|no_text/.test(code)) {
+    return `Slack rejected the message itself (${code}). This is a fault in Liveryline; report it.`;
+  }
+  return `Slack does not accept this webhook (${code}): ${replace}.`;
+}
+
+/** Failures that happen before anything is sent, so a second try cannot post twice. */
+const neverSent = (error: unknown): boolean => {
+  const code = (error as { cause?: { code?: string } } | null)?.cause?.code ?? "";
+  return /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|UND_ERR_CONNECT_TIMEOUT/.test(code);
+};
+
+const webhookOf = (target: SlackTarget): string => {
+  const url = resolveWebhook(target);
+  // fetch quotes a bad address in its error, and the address is a credential.
+  if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
+    throw new SlackIntegrationError(
+      `${variable(target)} is not a web address. Copy the whole webhook URL, starting with https://, from your Slack app.`,
+    );
+  }
+  return url;
+};
+
+const send = (webhookUrl: string, payload: Record<string, unknown>): Promise<Response> =>
+  fetch(webhookUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: "no-store",
   });
-}
 
+/**
+ * Posts once. A second attempt is made only when the first certainly did not
+ * arrive (Slack said 429, or no connection was made): a webhook cannot tell a
+ * repeat from a new message.
+ */
 export async function postSlackMessage(input: {
   target: SlackTarget;
   text: string;
   blocks?: SlackBlock[];
 }): Promise<SlackDelivery> {
   const channel = resolveChannel(input.target);
-  const webhookUrl = resolveWebhook(input.target);
 
-  if (!webhookUrl) {
+  if (!resolveWebhook(input.target)) {
     return {
       mode: "simulated",
       reference: `sim-slack-${Date.now().toString(36)}`,
@@ -71,139 +103,63 @@ export async function postSlackMessage(input: {
     };
   }
 
+  const webhookUrl = webhookOf(input.target);
+  // An incoming webhook ignores channel, username and icon: the Slack app sets them.
   const payload: Record<string, unknown> = {
-    channel,
     text: input.text,
-    username: "Liveryline",
-    icon_emoji: ":black_sedan:",
     ...(input.blocks && input.blocks.length > 0 ? { blocks: input.blocks } : {}),
   };
+  const fail = (reason: string) => new SlackIntegrationError(`Slack delivery to ${channel} failed. ${reason}`);
 
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; ; attempt += 1) {
+    let response: Response;
+    let body: string;
     try {
-      const response = await postOnce(webhookUrl, payload);
-      if (!response.ok) {
-        throw new Error(`Slack webhook returned HTTP ${response.status}`);
+      response = await send(webhookUrl, payload);
+      body = (await response.text()).trim();
+    } catch (error) {
+      if (!neverSent(error)) {
+        throw fail("Slack did not answer. The message may have been posted, so check the channel before trying again.");
       }
-      const body = (await response.text()).trim();
-      if (body && body !== "ok") {
-        throw new Error(`Slack webhook rejected payload: ${body}`);
-      }
+      if (attempt > 0) throw fail("Could not reach Slack. Check the internet connection and try again.");
+      await sleep(400);
+      continue;
+    }
+
+    if (response.ok && (body === "" || body === "ok")) {
       return {
         mode: "live",
         reference: `slack-${channel.replace("#", "")}-${Date.now().toString(36)}`,
         channel,
         url: null,
       };
-    } catch (error) {
-      lastError = error;
-      if (attempt === 0) await sleep(400);
     }
+    const wait = Number(response.headers.get("retry-after") ?? 1) * 1000;
+    if (response.status === 429 && attempt === 0 && wait <= MAX_WAIT_MS) {
+      await sleep(wait);
+      continue;
+    }
+    throw fail(advice(input.target, response.status, body));
   }
-
-  throw new SlackIntegrationError(
-    `Slack delivery to ${channel} failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
-    lastError,
-  );
 }
 
-/** Executive summary card for #daily-dispatch-log. */
-export function buildDispatchAuditBlocks(input: {
-  auditDate: string;
-  totalTrips: number;
-  revenue: string;
-  toneScore: string;
-  responseGrade: string;
-  anomalies: number;
-  summary: string;
-  sheetReference: string;
-}): SlackBlock[] {
-  return [
-    {
-      type: "header",
-      text: { type: "plain_text", text: "Daily audit", emoji: false },
-    },
-    {
-      type: "context",
-      elements: [
-        { type: "mrkdwn", text: `*${BRAND.name}*, Las Vegas, ${input.auditDate}` },
-      ],
-    },
-    { type: "divider" },
-    {
-      type: "section",
-      fields: [
-        { type: "mrkdwn", text: `*Trips*\n${input.totalTrips}` },
-        { type: "mrkdwn", text: `*Revenue*\n${input.revenue}` },
-        { type: "mrkdwn", text: `*Tone*\n${input.toneScore} / 5` },
-        { type: "mrkdwn", text: `*Response*\n${escapeSlack(input.responseGrade)}` },
-        { type: "mrkdwn", text: `*Anomalies*\n${input.anomalies}` },
-        { type: "mrkdwn", text: `*Sheet row*\n${input.sheetReference}` },
-      ],
-    },
-    { type: "divider" },
-    {
-      type: "section",
-      text: { type: "mrkdwn", text: `*Executive summary*\n${escapeSlack(input.summary)}` },
-    },
-  ];
+/**
+ * Asks Slack whether a webhook exists without posting: an empty message is
+ * refused as empty by a working webhook, and as unknown by a removed one.
+ */
+export async function checkSlackWebhook(target: SlackTarget): Promise<void> {
+  const webhookUrl = webhookOf(target);
+  let response: Response;
+  try {
+    response = await send(webhookUrl, {});
+  } catch {
+    throw new SlackIntegrationError("Could not reach Slack. Check the internet connection and try again.");
+  }
+  const body = (await response.text()).trim();
+  if (response.status === 400 && /^(no_text|invalid_payload|missing_text_or_fallback_or_attachments)$/.test(body)) return;
+  throw new SlackIntegrationError(advice(target, response.status, body));
 }
 
-/** High-priority AR card for #ar-alerts. */
-export function buildArEscalationBlocks(input: {
-  corporateName: string;
-  invoiceNumber: string;
-  balanceDue: string;
-  daysPastDue: number;
-  escalationLevel: string;
-  draftUrl: string;
-  gmailUrl: string | null;
-}): SlackBlock[] {
-  const fields: SlackBlock[] = [
-    { type: "mrkdwn", text: `*Account*\n${escapeSlack(input.corporateName)}` },
-    { type: "mrkdwn", text: `*Invoice*\n${escapeSlack(input.invoiceNumber)}` },
-    { type: "mrkdwn", text: `*Balance due*\n${input.balanceDue}` },
-    { type: "mrkdwn", text: `*Days past due*\n${input.daysPastDue}` },
-  ];
-
-  const blocks: SlackBlock[] = [
-    {
-      type: "header",
-      text: { type: "plain_text", text: "AR reminder ready for review", emoji: false },
-    },
-    {
-      type: "context",
-      elements: [
-        {
-          type: "mrkdwn",
-          text: `*Priority*: ${input.escalationLevel.toUpperCase()}. Review before sending.`,
-        },
-      ],
-    },
-    { type: "divider" },
-    { type: "section", fields },
-    {
-      type: "actions",
-      elements: [
-        {
-          type: "button",
-          text: { type: "plain_text", text: "Open console draft", emoji: false },
-          url: input.draftUrl,
-          style: "primary",
-        },
-        ...(input.gmailUrl
-          ? [
-              {
-                type: "button",
-                text: { type: "plain_text", text: "Open in Gmail", emoji: false },
-                url: input.gmailUrl,
-              },
-            ]
-          : []),
-      ],
-    },
-  ];
-
-  return blocks;
-}
+/** Cuts to Block Kit's limit without leaving half of an escaped character. */
+export const clip = (value: string, max: number): string =>
+  value.length <= max ? value : `${value.slice(0, max - 3).replace(/&[a-z]{0,3}$/, "")}...`;

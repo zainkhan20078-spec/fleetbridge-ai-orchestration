@@ -1,0 +1,1155 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`calculateQuote > a dispatch fare far below 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 1,
+  "variance": -134.6,
+  "variancePct": -99.26,
+  "guardrail": "review",
+  "quotable": true,
+  "reviewReasons": [
+    "Dispatch quoted $1.00, but the calculated fare is $135.60. Check which is right."
+  ],
+  "reviewReason": "Dispatch quoted $1.00, but the calculated fare is $135.60. Check which is right.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"review\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas (3.5 miles, 15 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <dispatch_fare>$1.00</dispatch_fare>\\n  <variance>-$134.60</variance>\\n  <review_required>Dispatch quoted $1.00, but the calculated fare is $135.60. Check which is right.</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > a dispatch fare just over 5 percent high 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 142.39,
+  "variance": 6.79,
+  "variancePct": 5.01,
+  "guardrail": "review",
+  "quotable": true,
+  "reviewReasons": [
+    "Dispatch quoted $142.39, but the calculated fare is $135.60. Check which is right."
+  ],
+  "reviewReason": "Dispatch quoted $142.39, but the calculated fare is $135.60. Check which is right.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"review\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas (3.5 miles, 15 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <dispatch_fare>$142.39</dispatch_fare>\\n  <variance>+$6.79</variance>\\n  <review_required>Dispatch quoted $142.39, but the calculated fare is $135.60. Check which is right.</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > a dispatch fare that is not a number 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "guardrail_engine",
+  "dispatchFare": null,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": true,
+  "reviewReasons": [
+    "Limo Anywhere sent no fare. Check the estimate before you send it."
+  ],
+  "reviewReason": "Limo Anywhere sent no fare. Check the estimate before you send it.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"engine\\" status=\\"review\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas (3.5 miles, 15 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <review_required>Limo Anywhere sent no fare. Check the estimate before you send it.</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > a dispatch fare within 5 percent 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 140,
+  "variance": 4.4,
+  "variancePct": 3.24,
+  "guardrail": "match",
+  "quotable": true,
+  "reviewReasons": [],
+  "reviewReason": null,
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas (3.5 miles, 15 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <dispatch_fare>$140.00</dispatch_fare>\\n  <variance>+$4.40</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > a total of nothing has no percentage difference 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 0
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 0,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (0%)",
+      "amount": 0,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 0,
+  "gratuity": 0,
+  "total": 0,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": 135.6,
+  "variancePct": null,
+  "guardrail": "match",
+  "quotable": true,
+  "reviewReasons": [],
+  "reviewReason": null,
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas (3.5 miles, 15 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$0.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$0.00\\" />\\n  <line label=\\"Gratuity (0%)\\" amount=\\"$0.00\\" />\\n  <total currency=\\"USD\\">$0.00</total>\\n  <dispatch_fare>$135.60</dispatch_fare>\\n  <variance>+$135.60</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > a vehicle matched only by guessing its class 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "vip_suv",
+  "vehicleName": "VIP SUV",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (VIP SUV)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 145
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 8,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 33,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 165,
+  "gratuity": 33,
+  "total": 198,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": -62.4,
+  "variancePct": -31.52,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "There is no rate for \\"Armored vip_suv\\". Choose the vehicle and set the fare yourself."
+  ],
+  "reviewReason": "There is no rate for \\"Armored vip_suv\\". Choose the vehicle and set the fare yourself.",
+  "vehicleConfirmed": false,
+  "unmatchedVehicle": "Armored vip_suv",
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <review_required></review_required>\\n  <rule>Do not state any amount or confirm the vehicle; dispatch will confirm both.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > a vehicle that falls back to the sedan 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": 0,
+  "variancePct": 0,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "There is no rate for \\"Party <Bus>\\". Choose the vehicle and set the fare yourself."
+  ],
+  "reviewReason": "There is no rate for \\"Party <Bus>\\". Choose the vehicle and set the fare yourself.",
+  "vehicleConfirmed": false,
+  "unmatchedVehicle": "Party <Bus>",
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <review_required></review_required>\\n  <rule>Do not state any amount or confirm the vehicle; dispatch will confirm both.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > airport flat rate toward the airport 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 21,
+  "durationMinutes": 32,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Summerlin; approximately 21 statute miles / 32 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": 0,
+  "variancePct": 0,
+  "guardrail": "match",
+  "quotable": true,
+  "reviewReasons": [],
+  "reviewReason": null,
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Summerlin → Harry Reid International Airport, Terminal 1 (21 miles, 32 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <dispatch_fare>$135.60</dispatch_fare>\\n  <variance>$0.00</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > airport flat rate with a measured distance 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": 0,
+  "variancePct": 0,
+  "guardrail": "match",
+  "quotable": true,
+  "reviewReasons": [],
+  "reviewReason": null,
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas (3.5 miles, 15 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <dispatch_fare>$135.60</dispatch_fare>\\n  <variance>$0.00</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > airport to airport 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [],
+  "subtotal": 0,
+  "gratuity": 0,
+  "total": 0,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "Pickup and drop-off are both the airport. Check the trip with the customer."
+  ],
+  "reviewReason": "Pickup and drop-off are both the airport. Check the trip with the customer.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <review_required>Pickup and drop-off are both the airport. Check the trip with the customer.</review_required>\\n  <rule>Do not state any amount; dispatch will write with the fare. Name the vehicle class above.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > airport to the convention center, not measured 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Convention Center",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": 0,
+  "variancePct": 0,
+  "guardrail": "match",
+  "quotable": true,
+  "reviewReasons": [],
+  "reviewReason": null,
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Las Vegas Convention Center</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <dispatch_fare>$135.60</dispatch_fare>\\n  <variance>$0.00</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > an unknown vehicle and an unknown address 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": false,
+  "lines": [],
+  "subtotal": 0,
+  "gratuity": 0,
+  "total": 0,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "There is no rate for \\"Hovercraft\\". Choose the vehicle and set the fare yourself.",
+    "The console does not know \\"Pahrump\\", so it cannot price this trip. Set the fare yourself."
+  ],
+  "reviewReason": "There is no rate for \\"Hovercraft\\". Choose the vehicle and set the fare yourself. The console does not know \\"Pahrump\\", so it cannot price this trip. Set the fare yourself.",
+  "vehicleConfirmed": false,
+  "unmatchedVehicle": "Hovercraft",
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <review_required>The console does not know &quot;Pahrump&quot;, so it cannot price this trip. Set the fare yourself.</review_required>\\n  <rule>Do not state any amount or confirm the vehicle; dispatch will confirm both.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > convention flat rate 1`] = `
+"{
+  "mode": "convention_flat",
+  "modeLabel": "Convention flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 2.2,
+  "durationMinutes": 12,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Convention flat rate (Executive Sedan)",
+      "detail": "Gratuity itemized separately.",
+      "amount": 118.75
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 24.95,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 124.75,
+  "gratuity": 24.95,
+  "total": 149.7,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 149.55,
+  "variance": -0.15,
+  "variancePct": -0.1,
+  "guardrail": "match",
+  "quotable": true,
+  "reviewReasons": [],
+  "reviewReason": null,
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>Convention flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Bellagio → LVCC West Hall (2.2 miles, 12 minutes)</route>\\n  <line label=\\"Convention flat rate (Executive Sedan)\\" amount=\\"$118.75\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$24.95\\" />\\n  <total currency=\\"USD\\">$149.70</total>\\n  <dispatch_fare>$149.55</dispatch_fare>\\n  <variance>-$0.15</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > convention flat rate by an expo, not measured 1`] = `
+"{
+  "mode": "convention_flat",
+  "modeLabel": "Convention flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Convention flat rate (Executive Sedan)",
+      "detail": "Gratuity itemized separately.",
+      "amount": 118.75
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 24.95,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 124.75,
+  "gratuity": 24.95,
+  "total": 149.7,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": -14.1,
+  "variancePct": -9.42,
+  "guardrail": "review",
+  "quotable": true,
+  "reviewReasons": [
+    "Dispatch quoted $135.60, but the calculated fare is $149.70. Check which is right."
+  ],
+  "reviewReason": "Dispatch quoted $135.60, but the calculated fare is $149.70. Check which is right.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"review\\">\\n  <mode>Convention flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Bellagio → Sands Expo</route>\\n  <line label=\\"Convention flat rate (Executive Sedan)\\" amount=\\"$118.75\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$24.95\\" />\\n  <total currency=\\"USD\\">$149.70</total>\\n  <dispatch_fare>$135.60</dispatch_fare>\\n  <variance>-$14.10</variance>\\n  <review_required>Dispatch quoted $135.60, but the calculated fare is $149.70. Check which is right.</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > hourly at the minimum 1`] = `
+"{
+  "mode": "hourly",
+  "modeLabel": "Hourly disposal",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Hourly service (3.0 hours)",
+      "detail": "Hourly rate $95.00; minimum $285.00.",
+      "amount": 285
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 60.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 303,
+  "gratuity": 60.6,
+  "total": 363.6,
+  "fareSource": "guardrail_engine",
+  "dispatchFare": null,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": true,
+  "reviewReasons": [
+    "Limo Anywhere sent no fare. Check the estimate before you send it."
+  ],
+  "reviewReason": "Limo Anywhere sent no fare. Check the estimate before you send it.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"engine\\" status=\\"review\\">\\n  <mode>Hourly disposal</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas</route>\\n  <line label=\\"Hourly service (3.0 hours)\\" amount=\\"$285.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$60.60\\" />\\n  <total currency=\\"USD\\">$363.60</total>\\n  <review_required>Limo Anywhere sent no fare. Check the estimate before you send it.</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > hourly between unknown addresses 1`] = `
+"{
+  "mode": "hourly",
+  "modeLabel": "Hourly disposal",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": false,
+  "lines": [
+    {
+      "label": "Hourly service (3.0 hours)",
+      "detail": "Hourly rate $95.00; minimum $285.00.",
+      "amount": 285
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 58.2,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 291,
+  "gratuity": 58.2,
+  "total": 349.2,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": -213.6,
+  "variancePct": -61.17,
+  "guardrail": "review",
+  "quotable": true,
+  "reviewReasons": [
+    "Dispatch quoted $135.60, but the calculated fare is $349.20. Check which is right."
+  ],
+  "reviewReason": "Dispatch quoted $135.60, but the calculated fare is $349.20. Check which is right.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"review\\">\\n  <mode>Hourly disposal</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Pahrump → 9 Nowhere Rd</route>\\n  <line label=\\"Hourly service (3.0 hours)\\" amount=\\"$285.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$58.20\\" />\\n  <total currency=\\"USD\\">$349.20</total>\\n  <dispatch_fare>$135.60</dispatch_fare>\\n  <variance>-$213.60</variance>\\n  <review_required>Dispatch quoted $135.60, but the calculated fare is $349.20. Check which is right.</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > hourly with hours stated 1`] = `
+"{
+  "mode": "hourly",
+  "modeLabel": "Hourly disposal",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Hourly service (5.0 hours)",
+      "detail": "Hourly rate $95.00; minimum $285.00.",
+      "amount": 475
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 98.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 493,
+  "gratuity": 98.6,
+  "total": 591.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 577.2,
+  "variance": -14.4,
+  "variancePct": -2.43,
+  "guardrail": "match",
+  "quotable": true,
+  "reviewReasons": [],
+  "reviewReason": null,
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>Hourly disposal</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas</route>\\n  <line label=\\"Hourly service (5.0 hours)\\" amount=\\"$475.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$98.60\\" />\\n  <total currency=\\"USD\\">$591.60</total>\\n  <dispatch_fare>$577.20</dispatch_fare>\\n  <variance>-$14.40</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > mileage minimum within one area 1`] = `
+"{
+  "mode": "mileage",
+  "modeLabel": "Mileage billing",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Mileage (10-mile minimum)",
+      "detail": "$4.75 per mile; both addresses are in one area.",
+      "amount": 47.5
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 10.7,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 53.5,
+  "gratuity": 10.7,
+  "total": 64.2,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 64.2,
+  "variance": 0,
+  "variancePct": 0,
+  "guardrail": "match",
+  "quotable": true,
+  "reviewReasons": [],
+  "reviewReason": null,
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"match\\">\\n  <mode>Mileage billing</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Bellagio → Wynn Las Vegas</route>\\n  <line label=\\"Mileage (10-mile minimum)\\" amount=\\"$47.50\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$10.70\\" />\\n  <total currency=\\"USD\\">$64.20</total>\\n  <dispatch_fare>$64.20</dispatch_fare>\\n  <variance>$0.00</variance>\\n  <review_required>false</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > more passengers than seats 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": 0,
+  "variancePct": 0,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "9 passengers will not fit the 3 seats of Executive Sedan. Choose a larger vehicle."
+  ],
+  "reviewReason": "9 passengers will not fit the 3 seats of Executive Sedan. Choose a larger vehicle.",
+  "vehicleConfirmed": false,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <review_required></review_required>\\n  <rule>Do not state any amount or confirm the vehicle; dispatch will confirm both.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > no dispatch fare 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "guardrail_engine",
+  "dispatchFare": null,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": true,
+  "reviewReasons": [
+    "Limo Anywhere sent no fare. Check the estimate before you send it."
+  ],
+  "reviewReason": "Limo Anywhere sent no fare. Check the estimate before you send it.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"engine\\" status=\\"review\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas (3.5 miles, 15 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <review_required>Limo Anywhere sent no fare. Check the estimate before you send it.</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > no rates set up, with a dispatch fare 1`] = `
+"{
+  "mode": "mileage",
+  "modeLabel": "Mileage billing",
+  "vehicleClass": "Sedan",
+  "vehicleName": "Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Base rate",
+      "amount": 135.6,
+      "detail": "No vehicle rates are set up, so the console cannot price this trip. Set the fare yourself."
+    }
+  ],
+  "subtotal": 135.6,
+  "gratuity": 0,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "No vehicle rates are set up, so the console cannot price this trip. Set the fare yourself."
+  ],
+  "reviewReason": "No vehicle rates are set up, so the console cannot price this trip. Set the fare yourself.",
+  "vehicleConfirmed": false,
+  "unmatchedVehicle": "Sedan",
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">No active vehicle-class rule found. Do not state a total; note that dispatch will confirm the fare.</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > no rates set up, without a dispatch fare 1`] = `
+"{
+  "mode": "mileage",
+  "modeLabel": "Mileage billing",
+  "vehicleClass": "Sedan",
+  "vehicleName": "Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Base rate",
+      "amount": 0,
+      "detail": "No vehicle rates are set up, so the console cannot price this trip. Set the fare yourself."
+    }
+  ],
+  "subtotal": 0,
+  "gratuity": 0,
+  "total": 0,
+  "fareSource": "guardrail_engine",
+  "dispatchFare": null,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "No vehicle rates are set up, so the console cannot price this trip. Set the fare yourself.",
+    "Check the trip."
+  ],
+  "reviewReason": "No vehicle rates are set up, so the console cannot price this trip. Set the fare yourself. Check the trip.",
+  "vehicleConfirmed": false,
+  "unmatchedVehicle": "Sedan",
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">No active vehicle-class rule found. Do not state a total; note that dispatch will confirm the fare.</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > one unknown address 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": false,
+  "lines": [],
+  "subtotal": 0,
+  "gratuity": 0,
+  "total": 0,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "The console does not know \\"Pahrump, NV\\", so it cannot price this trip. Set the fare yourself."
+  ],
+  "reviewReason": "The console does not know \\"Pahrump, NV\\", so it cannot price this trip. Set the fare yourself.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <review_required>The console does not know &quot;Pahrump, NV&quot;, so it cannot price this trip. Set the fare yourself.</review_required>\\n  <rule>Do not state any amount; dispatch will write with the fare. Name the vehicle class above.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > reasons from the caller 1`] = `
+"{
+  "mode": "airport_flat",
+  "modeLabel": "LAS airport flat rate",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 3.5,
+  "durationMinutes": 15,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [
+    {
+      "label": "Airport flat rate (Executive Sedan)",
+      "detail": "Las Vegas Strip; approximately 3.5 statute miles / 15 minutes.",
+      "amount": 95
+    },
+    {
+      "label": "LAS airport fee",
+      "amount": 12,
+      "detail": "Airport access and terminal holding."
+    },
+    {
+      "label": "Fuel surcharge",
+      "amount": 6,
+      "detail": "Fixed per-trip surcharge."
+    },
+    {
+      "label": "Gratuity (20%)",
+      "amount": 22.6,
+      "detail": "Itemized chauffeur gratuity."
+    }
+  ],
+  "subtotal": 113,
+  "gratuity": 22.6,
+  "total": 135.6,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": 0,
+  "variancePct": 0,
+  "guardrail": "review",
+  "quotable": true,
+  "reviewReasons": [
+    "Check the trip.",
+    "Check the guest."
+  ],
+  "reviewReason": "Check the trip. Check the guest.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation source=\\"limo_anywhere+engine\\" status=\\"review\\">\\n  <mode>LAS airport flat rate</mode>\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <route>Harry Reid International Airport, Terminal 1 → Wynn Las Vegas (3.5 miles, 15 minutes)</route>\\n  <line label=\\"Airport flat rate (Executive Sedan)\\" amount=\\"$95.00\\" />\\n  <line label=\\"LAS airport fee\\" amount=\\"$12.00\\" />\\n  <line label=\\"Fuel surcharge\\" amount=\\"$6.00\\" />\\n  <line label=\\"Gratuity (20%)\\" amount=\\"$22.60\\" />\\n  <total currency=\\"USD\\">$135.60</total>\\n  <dispatch_fare>$135.60</dispatch_fare>\\n  <variance>$0.00</variance>\\n  <review_required>Check the trip. Check the guest.</review_required>\\n  <rule>Use these amounts verbatim. Do not add, round, discount or invent any charge.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > two areas with no distance between them 1`] = `
+"{
+  "mode": "mileage",
+  "modeLabel": "Mileage billing",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": true,
+  "lines": [],
+  "subtotal": 0,
+  "gratuity": 0,
+  "total": 0,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "The console has no distance between Summerlin and Downtown Las Vegas, so it cannot price this trip. Set the fare yourself."
+  ],
+  "reviewReason": "The console has no distance between Summerlin and Downtown Las Vegas, so it cannot price this trip. Set the fare yourself.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <review_required>The console has no distance between Summerlin and Downtown Las Vegas, so it cannot price this trip. Set the fare yourself.</review_required>\\n  <rule>Do not state any amount; dispatch will write with the fare. Name the vehicle class above.</rule>\\n</fare_calculation>"
+}"
+`;
+
+exports[`calculateQuote > two unknown addresses 1`] = `
+"{
+  "mode": "mileage",
+  "modeLabel": "Mileage billing",
+  "vehicleClass": "sedan",
+  "vehicleName": "Executive Sedan",
+  "distanceMiles": 0,
+  "durationMinutes": 0,
+  "currency": "USD",
+  "routeResolved": false,
+  "lines": [],
+  "subtotal": 0,
+  "gratuity": 0,
+  "total": 0,
+  "fareSource": "limo_anywhere",
+  "dispatchFare": 135.6,
+  "variance": null,
+  "variancePct": null,
+  "guardrail": "review",
+  "quotable": false,
+  "reviewReasons": [
+    "The console does not know \\"9 Nowhere Rd\\", so it cannot price this trip. Set the fare yourself.",
+    "The console does not know \\"Pahrump\\", so it cannot price this trip. Set the fare yourself."
+  ],
+  "reviewReason": "The console does not know \\"9 Nowhere Rd\\", so it cannot price this trip. Set the fare yourself. The console does not know \\"Pahrump\\", so it cannot price this trip. Set the fare yourself.",
+  "vehicleConfirmed": true,
+  "unmatchedVehicle": null,
+  "promptBlock": "<fare_calculation status=\\"unresolved\\">\\n  <vehicle_class>Executive Sedan</vehicle_class>\\n  <review_required>The console does not know &quot;9 Nowhere Rd&quot;, so it cannot price this trip. Set the fare yourself. The console does not know &quot;Pahrump&quot;, so it cannot price this trip. Set the fare yourself.</review_required>\\n  <rule>Do not state any amount; dispatch will write with the fare. Name the vehicle class above.</rule>\\n</fare_calculation>"
+}"
+`;

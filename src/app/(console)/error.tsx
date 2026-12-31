@@ -1,6 +1,6 @@
 "use client";
 
-import { FailureBoard } from "@/components/failure-board";
+import { FailureBoard } from "@/components/ui/failure-board";
 
 export default function ConsoleError(props: { error: unknown; retry: () => void }) {
   return (

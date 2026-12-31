@@ -1,5 +1,7 @@
 # 0003 One shared login
 
+For developers who want to know why.
+
 ## Context
 
 The console is for a small dispatch team. User accounts would add sign-up, password reset and roles.
@@ -18,6 +20,6 @@ One password from the environment. A successful sign-in sets a signed, stateless
 
 Put the console behind your own identity provider or VPN if you need more than this.
 
-Code: [auth.ts](../../src/lib/auth.ts), [auth-throttle.ts](../../src/lib/auth-throttle.ts). Test: [auth](../../tests/unit/auth.test.ts).
+Code: [session.ts](../../src/lib/auth/session.ts), [throttle.ts](../../src/lib/auth/throttle.ts). Test: [session](../../tests/unit/auth/session.test.ts).
 
 [All records](../README.md#decision-records)

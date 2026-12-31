@@ -1,7 +1,9 @@
-import { normaliseRule } from "@/lib/pricing";
-import { PRICING_SEED } from "@/lib/seed-data";
+import { PRICING_SEED } from "@/lib/bookings/default-rates";
+import { calculateQuote } from "@/lib/bookings/pricing";
+import { normalizeRule } from "@/lib/bookings/rates";
+import { normalizeEvent } from "@/lib/events/normalize";
 
-export const RULES = PRICING_SEED.map(normaliseRule);
+export const RULES = PRICING_SEED.map(normalizeRule);
 
 export const nativeQuote = (payload: Record<string, unknown> = {}) => ({
   event_type: "Quote.Requested",
@@ -18,6 +20,27 @@ export const nativeQuote = (payload: Record<string, unknown> = {}) => ({
     ...payload,
   },
 });
+
+/** `nativeQuote` normalized and priced, as intake would do it. */
+export const priceQuote = (
+  payload: Record<string, unknown> = {},
+  type: "Quote.Requested" | "Reservation.Created" = "Quote.Requested",
+) => {
+  const event = normalizeEvent(type, nativeQuote(payload).payload);
+  if (event.kind !== "quote") throw new Error("not a quote");
+  const breakdown = calculateQuote(
+    {
+      pickupLocation: event.pickupLocation.raw,
+      dropoffLocation: event.dropoffLocation.raw,
+      vehicleTypeRequested: event.vehicleTypeRequested,
+      tripType: event.tripType,
+      quotedFare: event.quotedFare,
+      passengers: event.passengers,
+    },
+    RULES,
+  );
+  return { event, breakdown };
+};
 
 export const pastDue = (eventId: string, payload: Record<string, unknown> = {}) => ({
   event_type: "Invoice.PastDue",

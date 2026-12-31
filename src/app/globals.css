@@ -230,6 +230,74 @@
     text-align: right;
   }
 
+  /* Nothing has changed since the letter was written, and there is no result to show. */
+  .since-written:not(:has(button:not(dialog button), p:not(:empty):not(dialog p))) {
+    display: none;
+  }
+
+  /* On a phone each row is a block, so nothing sits off the right edge. */
+  @media (width < 40rem) {
+    .stack-table,
+    .stack-table tbody {
+      display: block;
+    }
+
+    /* Hidden from sight only: the headers still name the cells. */
+    .stack-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .stack-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem 1rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    .stack-table tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    .stack-table tbody td,
+    .stack-table tbody td.num {
+      display: block;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .stack-table tbody td.wide {
+      grid-column: 1 / -1;
+    }
+
+    .stack-table tbody td:empty {
+      display: none;
+    }
+
+    /* The column header already names the cell for a screen reader. */
+    .stack-table td[data-label]::before {
+      content: attr(data-label);
+      content: attr(data-label) / "";
+      display: block;
+      color: var(--color-slate);
+      font-family: var(--font-sans);
+      font-size: 13px;
+    }
+
+    .stack-table .row-actions > .btn {
+      flex: 1 1 100%;
+      min-height: 44px;
+    }
+  }
+
   .code-block {
     overflow: auto;
     padding: 1rem;

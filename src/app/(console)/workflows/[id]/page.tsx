@@ -2,18 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { workflowName } from "@/components/labels";
-import { writer } from "@/components/runs-table";
-import { formatFullDateTime, PageHeader, Panel, StatusPill } from "@/components/ui";
-import { getRun } from "@/lib/queries";
+import { PageHeader, Panel, StatusPill } from "@/components/ui/primitives";
+import { writer } from "@/components/workflows/runs-table";
+import { formatFullDateTime } from "@/lib/time";
+import { isUuid } from "@/lib/uuid";
+import { getRun } from "@/lib/workflows/queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Workflow run" };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export default async function RunDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const { run, artifacts } = await getRun(id);
   if (!run) notFound();
 

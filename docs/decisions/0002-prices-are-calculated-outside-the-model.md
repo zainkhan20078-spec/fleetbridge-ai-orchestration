@@ -1,5 +1,7 @@
 # 0002 Prices are calculated outside the model
 
+For developers who want to know why.
+
 ## Context
 
 A language model can state a plausible but wrong figure.
@@ -16,6 +18,6 @@ Fares are calculated in code from the price table and given to the model as fixe
 - Drawback: the amount check recognizes figures written with a `$` sign. A figure written another way is not caught, which is one reason a person reads every draft.
 - Drawback: changing prices means editing database rows.
 
-Code: [pricing.ts](../../src/lib/pricing.ts), [prompts.ts](../../src/lib/claude/prompts.ts). Tests: [pricing](../../tests/unit/pricing.test.ts), [drafts](../../tests/unit/drafts.test.ts).
+Code: [pricing.ts](../../src/lib/bookings/pricing.ts), [amounts.ts](../../src/lib/claude/amounts.ts). Tests: [pricing](../../tests/unit/bookings/pricing.test.ts), [letters](../../tests/unit/bookings/letter.test.ts).
 
 [All records](../README.md#decision-records)

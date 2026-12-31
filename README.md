@@ -1,28 +1,52 @@
 <p align="center">
-  <img src="docs/media/banner.png" width="100%" alt="Liveryline. Every message drafted. Every decision yours. A white name board reads Dr. Priya Raghavan, Booking confirmation, Check the fare.">
+  <img src="docs/media/hero.png" width="100%" alt="Liveryline. Every message drafted. Every decision yours. Beside it, a quote to Dr. Priya Raghavan and a panel headed Your decision, which says to check the fare and offers Approve draft and Reject draft.">
 </p>
 
-# Liveryline
-
-Liveryline turns a chauffeur company's bookings, overdue invoices and shift reports into priced drafts that a dispatcher approves or rejects before anything goes to a customer.
-
-[How it works](#how-it-works) | [Try it](#try-it) | [Features](#features) | [User guide](docs/user-guide.md) | [Deploy](docs/deployment.md) | [Security](SECURITY.md) | [Contributing](CONTRIBUTING.md)
-
-[![CI](https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/actions/workflows/ci.yml/badge.svg)](https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/actions/workflows/ci.yml)
-![Node 22 or newer](https://img.shields.io/badge/node-22%20or%20newer-blue)
-[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
-
-Liveryline was previously called FleetBridge. The repository keeps its old address.
+<p align="center">Liveryline turns a chauffeur company's bookings, overdue invoices and shift reports into drafts that a dispatcher approves or rejects.</p>
 
 <p align="center">
-  <a href="docs/media/hero.mp4"><img src="docs/media/hero.gif" width="100%" alt="A sample booking is delivered, its confirmation draft is opened and read, and it is approved."></a>
+  <a href="#try-it">Try it</a> ·
+  <a href="docs/manual/README.md">Manual</a> ·
+  <a href="docs/deployment.md">Deploy</a> ·
+  <a href="docs/api.md">API</a> ·
+  <a href="SECURITY.md">Security</a>
 </p>
 
-[Watch the same recording as MP4](docs/media/hero.mp4).
+<p align="center">
+  <a href="https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/actions/workflows/ci.yml"><img src="https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue" alt="License: PolyForm Noncommercial 1.0.0"></a>
+</p>
+
+## Priced by rules, written by Claude, decided by a person
+
+Every booking needs a fare worked out and an email written, often between two phone calls, and a wrong one is hard to take back. Liveryline calculates the fare from your price table and has Claude draft the letter. Nothing reaches a customer until a person has read it, decided, and sent it from Gmail.
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/route-phone-dark.png">
+  <source media="(max-width: 600px)" srcset="docs/media/route-phone-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/route-dark.png">
+  <img src="docs/media/route-light.png" width="100%" alt="The route of a booking. Booking arrives, from dispatch software. Fare is worked out, by your rate rules. Letter is drafted, Claude writes it. You decide: approve or reject, you send.">
+</picture>
+
+### Know what needs you
+
+The three drafts that have waited longest for a decision stand on name boards on the Overview. When the fare from dispatch and the calculated fare differ by more than 5%, the board says so before you open it.
+
+<img src="docs/media/plate-decide.png" width="100%" alt="The name board for Dr. Priya Raghavan, a quote for $198.00 marked Check the fare, with other boards to either side.">
+
+### Never send yesterday's letter
+
+A cancelled trip or a paid invoice closes any letter still waiting, once dispatch reports it. Letters you had already approved are listed as out of date, so that they are not sent by mistake.
+
+<img src="docs/media/plate-overtaken.png" width="100%" alt="A panel headed Already approved, now out of date. Ms. Grace Lindqvist, trip cancelled. Silver State Conventions, invoice paid. Each has a link to open the letter.">
+
+### Hear about it when something breaks
+
+If Claude, Gmail, Google Sheets or Slack stops accepting calls, the Overview says which one, since when and what to do. The sidebar shows Problem beside it until a later call succeeds or a day has passed.
+
+<img src="docs/media/plate-attention.png" width="100%" alt="The connection list shows Claude as Problem. Beside it, A connection needs attention: Claude refused the API key. Check ANTHROPIC_API_KEY, then restart the app.">
 
 ## Try it
-
-You need git and Node.js 22 or newer. You do not need a database or any API key.
 
 ```bash
 git clone https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration.git liveryline
@@ -30,151 +54,35 @@ npm --prefix liveryline ci
 npm --prefix liveryline run demo
 ```
 
-Open <http://localhost:3000>. Then:
+With Node.js 22 or newer, open <http://localhost:3000> to use it on sample data with no database or API key. Then practice with [pretend accounts](docs/connections.md#practice-with-pretend-accounts) or follow the [manual](docs/manual/README.md).
 
-1. Under **Try a sample event**, choose **Deliver sample**.
-2. Choose **Review drafts**.
-3. Read the letter, then choose **Approve draft** or **Reject draft**.
+<p align="center">
+  <a href="docs/media/product.mp4"><img src="docs/media/product.gif" width="100%" alt="The quote for Dr. Priya Raghavan is approved, then the draft for Ms. Elena Vasquez is opened."></a>
+</p>
 
-Everything in the demo is sample data, and every delivery is simulated: nothing is sent to Claude, Gmail, Google Sheets or Slack. The data lives in an in-process database and disappears when you stop the demo.
+## Built to be trusted
 
-The demo has no password and Next.js listens on all network interfaces. To keep it on your own computer, run `npm --prefix liveryline run demo -- -H 127.0.0.1`.
+- **Drafts are never sent.** The app [creates Gmail drafts](src/lib/integrations/google/gmail.ts) and has no send call; the [test stand-in](tests/helpers/standins/google.ts) refuses any other Gmail request ([test](tests/unit/integrations/google.test.ts)).
+- **The model does no arithmetic.** [Fares are calculated in code](src/lib/bookings/pricing.ts), and a draft that states any other dollar amount is rejected ([test](tests/unit/bookings/letter.test.ts)).
+- **The same event never writes two letters.** An event is [stored once](src/lib/events/claim.ts) ([test](tests/integration/events/ingest.test.ts)).
+- **Two people cannot both decide.** The status check is [part of the update](src/lib/drafts/reviews.ts) ([test](tests/integration/drafts/review.test.ts)).
+- **Production refuses to run open.** Without a password, [the console answers 503](src/proxy.ts) unless demo mode is on ([test](tests/unit/proxy.test.ts)).
 
-## How it works
+## Documentation
 
-```mermaid
-flowchart LR
-  A[Event from dispatch] --> B[Store and check]
-  B --> C[Price the fare]
-  C --> D[Write the draft]
-  D --> E{Person decides}
-  E --> F[Approved]
-  E --> G[Rejected with a note]
-```
-
-Limo Anywhere, or a Zapier step in front of it, posts an event to the webhook. The event is stored before it is processed, so a repeat delivery is recognized and a failure can be replayed. Booking fares are worked out from a price table in the database, never by the model. Claude writes the draft, or a built-in template does when there is no API key or the call fails. A person then records a decision; the email itself is sent by hand from Gmail.
-
-Invoice events skip the pricing step, and shift reports are stored for the daily audit. The [architecture notes](docs/architecture.md) cover all three paths.
-
-## Features
-
-| Feature | What it does | Guide |
-| --- | --- | --- |
-| Drafts | Lists booking confirmations and invoice reminders for approval or rejection | [Read, approve and reject](docs/user-guide.md#read-approve-and-reject-drafts) |
-| Search and filters | Finds drafts by text and events by text, status or type | [Search and filters](docs/user-guide.md#search-and-filters) |
-| Command menu | Opens pages, runs jobs and jumps to waiting drafts from the keyboard | [Command menu](docs/user-guide.md#command-menu-and-keyboard-keys) |
-| Fare check | Compares dispatch's fare with the calculated fare and flags a difference over 5% | [Read, approve and reject](docs/user-guide.md#read-approve-and-reject-drafts) |
-| Invoice reminders | Drafts a letter and a Slack alert for invoices more than 30 days past due, until they are marked paid | [Overdue invoices](docs/user-guide.md#overdue-invoices) |
-| Events and replay | Shows what arrived, what happened to it, and processes an event again | [Events and replay](docs/user-guide.md#events-and-replay) |
-| Daily audit | Summarizes the last 24 hours as a Sheets row and a Slack message | [Workflows and daily audit](docs/user-guide.md#workflows-and-daily-audit) |
-| Knowledge | Edits what Claude is told before it writes, with version history | [Knowledge](docs/user-guide.md#knowledge-and-restoring-a-version) |
-
-### Approve or reject a draft
-
-A rejection needs a note saying what has to change. Either decision is recorded with its time, and a draft can be decided once.
-
-![A draft is rejected with a note, and the decision appears beside the letter.](docs/media/reject.gif)
-
-### Command menu
-
-Press Ctrl+K, or Cmd+K on a Mac.
-
-![The command menu is opened from the keyboard, filtered by typing, and used to open a page.](docs/media/command-menu.gif)
-
-### Daily audit
-
-![The daily audit is run and its result appears in the audit history.](docs/media/daily-audit.gif)
-
-## Design decisions
-
-- **Drafts are never sent.** The [Gmail adapter](src/lib/integrations/google.ts) calls `drafts.create` and has no send call. The `gmail.compose` scope would permit sending, so this is a property of the code, not of the permission. [Decision record](docs/decisions/0001-drafts-are-never-sent.md).
-- **The model does no arithmetic.** [Fares are calculated in code](src/lib/pricing.ts), and a model draft that states a dollar amount it was not given is rejected ([test](tests/unit/drafts.test.ts)). [Decision record](docs/decisions/0002-prices-are-calculated-outside-the-model.md).
-- **A redelivery does not produce a second letter.** Events are unique on source and event id, and a failed one can be retried ([pipeline](src/lib/pipeline.ts), [test](tests/integration/pipeline.test.ts)). [Decision record](docs/decisions/0004-redelivery-and-idempotency.md).
-- **Two reviewers cannot both decide.** The status check is part of the update itself ([code](src/lib/reviews.ts), [test](tests/integration/pipeline.test.ts)).
-- **Production refuses to run open.** Without a console password or webhook and cron secrets, the affected routes answer 503 unless demo mode is on ([proxy](src/proxy.ts), [test](tests/unit/auth.test.ts)).
-- **One shared login.** There are no user accounts. [Decision record](docs/decisions/0003-one-shared-login.md).
-
-## Screens
-
-<details>
-<summary>Six screenshots, all with sample data</summary>
-
-| Overview | Drafts |
+| Guide | For |
 | --- | --- |
-| ![Overview with drafts waiting for a decision](docs/media/overview.png) | ![A booking confirmation draft beside its decision panel](docs/media/drafts.png) |
-| **Operations** | **Events** |
-| ![Bookings, invoices, shifts and messages](docs/media/operations.png) | ![Events with their status and outcome](docs/media/events.png) |
-| **Workflows** | **Knowledge** |
-| ![The three workflows and their recent runs](docs/media/workflows.png) | ![The knowledge document editor](docs/media/knowledge.png) |
+| [Manual](docs/manual/README.md) | The owner and office staff |
+| [Connect accounts](docs/connections.md) | Setting up Claude, Google and Slack |
+| [Deploy](docs/deployment.md) | Running it on a server |
+| [API](docs/api.md) | Calling an endpoint or signing a webhook |
+| [Architecture](docs/architecture.md) | How it is built, how it fails and its limits |
 
-</details>
+## Status
 
-## Run with your own Postgres
-
-```bash
-cp .env.example .env    # set DATABASE_URL
-npm ci
-npm run db:migrate
-npm run dev
-```
-
-In development the console is open unless you set `CONSOLE_PASSWORD`, and sample operations data is loaded unless you set `SEED_DEMO_DATA=false`. Do not point a development server with sample data at a database you care about. For production, follow the [deployment guide](docs/deployment.md).
-
-## Docker
-
-`Dockerfile` and `compose.yaml` are included but have not been run. Set `POSTGRES_PASSWORD` and `CONSOLE_PASSWORD` in `.env`, then:
-
-```bash
-docker compose up --build
-```
-
-## Configuration
-
-Every variable, its default and its effect are listed in [docs/configuration.md](docs/configuration.md). Endpoints are in [docs/api.md](docs/api.md).
-
-## Testing
-
-```bash
-npm run check                      # type check, lint, unit and integration tests
-npm run build
-npx playwright install chromium    # once
-npm run test:e2e                   # browser tests
-```
-
-The tests run against an in-process Postgres and make no calls to outside services. The browser tests start their own demo server, so stop any other one first.
-
-## Project structure
-
-```
-src/app/          Console pages and API routes
-src/components/   Interface components
-src/db/           Drizzle schema and connection
-src/lib/          Pipeline, pricing, workflows, Claude and delivery adapters
-src/proxy.ts      Access rules
-drizzle/          Database migrations
-scripts/          Demo, migration, start and media capture
-tests/            Unit, integration and browser tests
-docs/             Guides and decision records
-```
-
-## Known limits
-
-- Live Claude, Gmail, Google Sheets and Slack calls have not been tested. Only simulated mode has.
-- The Docker files have not been run.
-- There is one shared password and no user accounts, so a decision cannot be attributed to a person.
-- Approving records a decision. You send the email from Gmail, and a rejected draft stays in Gmail until you delete it.
-- Letters state the calculated fare, not dispatch's quoted fare. A difference over 5% is flagged.
-- It is built around one operator in Las Vegas, with US dollars and a short built-in list of local areas for distances.
-- Payments are not read from anywhere. You mark an invoice as paid by hand.
-
-The [architecture notes](docs/architecture.md#limits) list the rest.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
+Liveryline has not yet been used with live Claude, Google or Slack accounts, only in simulation and against local stand-ins. It has one shared login, so it cannot record which person made a decision.
 
 ## License
 
-- **Individuals:** free to use, change and share for personal, non-commercial purposes under the [PolyForm Noncommercial 1.0.0](LICENSE).
-- **Businesses:** ask for permission or buy a commercial license before using it. See [business use](COMMERCIAL-LICENSE.md).
-- **Font:** the bundled Overpass font is under the [SIL Open Font License 1.1](src/app/fonts/OFL.txt).
+Free for individuals' noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE).
+Businesses need [permission or a commercial license](COMMERCIAL-LICENSE.md).

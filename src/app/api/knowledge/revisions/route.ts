@@ -1,6 +1,5 @@
-/** GET /api/knowledge/revisions?slug= — earlier versions of a document, newest first. */
-import { fail, ok } from "@/lib/api";
-import { listKnowledgeRevisions } from "@/lib/queries";
+import { fail, ok } from "@/lib/http";
+import { listKnowledgeRevisions } from "@/lib/knowledge/documents";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

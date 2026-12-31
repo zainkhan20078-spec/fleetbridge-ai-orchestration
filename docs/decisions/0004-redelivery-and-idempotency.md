@@ -1,5 +1,7 @@
 # 0004 Redelivery and idempotency
 
+For developers who want to know why.
+
 ## Context
 
 Webhook senders retry. A retry must not produce a second letter, and a failed event must not be lost.
@@ -16,6 +18,6 @@ Each event is inserted under a unique pair of source and event id before process
 - Drawback: a failure after the Gmail draft was created but before it was recorded can leave a second draft after a retry.
 - Replay in the console deliberately uses a new id, so it can produce a second draft.
 
-Code: [pipeline.ts](../../src/lib/pipeline.ts), [events.ts](../../src/lib/events.ts). Tests: [pipeline](../../tests/integration/pipeline.test.ts), [events](../../tests/unit/events.test.ts).
+Code: [claim.ts](../../src/lib/events/claim.ts), [normalize.ts](../../src/lib/events/normalize.ts). Tests: [ingest](../../tests/integration/events/ingest.test.ts), [normalize](../../tests/unit/events/normalize.test.ts).
 
 [All records](../README.md#decision-records)

@@ -1,6 +1,6 @@
-/** POST /api/auth/logout — clears the session cookie. */
-import { ok } from "@/lib/api";
-import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
+/** Clears the session cookie. */
+import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth/session";
+import { ok } from "@/lib/http";
 
 export const runtime = "nodejs";
 

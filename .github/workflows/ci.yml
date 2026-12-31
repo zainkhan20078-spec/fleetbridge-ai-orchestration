@@ -42,6 +42,18 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Builds and runs compose.yaml the way docs/deployment.md describes.
+      - run: bash scripts/docker-smoke.sh
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20

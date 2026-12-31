@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { BASE_URL, CONSOLE_PASSWORD, SESSION_FILE } from "./tests/e2e/env";
+import { BASE_URL, CONSOLE_PASSWORD, DATABASE_PORT, SESSION_FILE } from "./tests/e2e/env";
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -29,6 +29,6 @@ export default defineConfig({
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: false,
     timeout: 180_000,
-    env: { PORT: new URL(BASE_URL).port, CONSOLE_PASSWORD },
+    env: { PORT: new URL(BASE_URL).port, CONSOLE_PASSWORD, DEMO_DB_PORT: String(DATABASE_PORT) },
   },
 });

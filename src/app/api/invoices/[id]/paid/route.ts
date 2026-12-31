@@ -1,6 +1,6 @@
-/** POST /api/invoices/:id/paid — resolves a receivable so no further reminders are drafted. */
-import { fail, isUuid, ok } from "@/lib/api";
-import { markInvoicePaid } from "@/lib/invoices";
+import { fail, ok } from "@/lib/http";
+import { markInvoicePaid } from "@/lib/invoices/payments";
+import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

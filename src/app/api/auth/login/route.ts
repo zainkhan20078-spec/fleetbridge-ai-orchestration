@@ -1,15 +1,15 @@
-/** POST /api/auth/login — exchanges the console password for a session cookie. */
-import { fail, ok, readJson } from "@/lib/api";
+/** Exchanges the console password for a session cookie. */
+import { safeNextPath } from "@/lib/auth/redirect";
 import {
   createSessionToken,
   isCorrectPassword,
   mustFailClosed,
   SESSION_COOKIE,
   sessionCookieOptions,
-} from "@/lib/auth";
-import { safeNextPath } from "@/lib/auth-redirect";
-import { clearFailures, recordFailure, retryAfterSeconds } from "@/lib/auth-throttle";
+} from "@/lib/auth/session";
+import { clearFailures, recordFailure, retryAfterSeconds } from "@/lib/auth/throttle";
 import { SECURITY_CONFIG } from "@/lib/config";
+import { fail, ok, readJson } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

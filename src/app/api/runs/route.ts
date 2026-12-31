@@ -1,6 +1,5 @@
-/** GET /api/runs — workflow execution ledger. */
-import { ok, parseLimit } from "@/lib/api";
-import { listRuns } from "@/lib/queries";
+import { ok, parseLimit } from "@/lib/http";
+import { listRuns } from "@/lib/workflows/queries";
 
 export const dynamic = "force-dynamic";
 

@@ -1,0 +1,24 @@
+<!-- 1280 x 640. Brand on a 64px margin, the coachline at 37.5%, the decision from x=536. -->
+<style>
+  body { background: var(--color-coach); color: #fff; }
+  .brand { position: absolute; left: 64px; top: 0; }
+  /* The mark is exactly as tall as the capitals (0.7em), and centered on them. */
+  .lockup { display: flex; align-items: center; gap: 20px; }
+  .lockup svg { width: 45px; height: 45px; flex: none; }
+  h1 { font-size: 64px; line-height: 1; }
+  p { margin-top: 24px; font-size: 30px; line-height: 40px; letter-spacing: -0.01em; }
+  .coachline { left: 480px; }
+  .ui { left: 536px; top: 64px; border-radius: 8px 0 0 0; }
+</style>
+<div class="brand">
+  <div class="lockup">
+    <svg viewBox="5 4 31 31" aria-hidden="true">
+      <path d="M8 4v28h28" fill="none" stroke="#fff" stroke-width="6" />
+      <path d="M17 4v19h19" fill="none" stroke="var(--color-lamp)" stroke-width="2.5" />
+    </svg>
+    <h1>Liveryline</h1>
+  </div>
+  <p>Every message drafted.<br />Every decision yours.</p>
+</div>
+<div class="coachline down"></div>
+<img class="ui" src="{{view}}" width="744" height="576" alt="" />

@@ -1,11 +1,4 @@
-/**
- * Centralised runtime configuration.
- *
- * Nothing here throws at import time: the console, seeded demo pipeline and
- * simulated delivery adapters must work in environments where third-party
- * credentials have not yet been provisioned. Each integration reports its own
- * readiness so the UI can display LIVE vs SIMULATED truthfully.
- */
+// Nothing here throws on import: the app must run before any account is connected.
 
 const str = (key: string, fallback = ""): string => {
   const value = process.env[key];
@@ -54,38 +47,59 @@ export const BRAND = {
   timezone: str("OPERATIONS_TIMEZONE", "America/Los_Angeles"),
 } as const;
 
-export const LA_CONFIG = {
+export const LIMO_ANYWHERE_CONFIG = {
   webhookSecret: str("LIMO_ANYWHERE_WEBHOOK_SECRET"),
 } as const;
 
+/** https://platform.claude.com/docs/en/about-claude/model-deprecations */
+export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-6";
+export const DEFAULT_CLAUDE_MAX_TOKENS = 16_000;
+
 export const ANTHROPIC_CONFIG = {
   apiKey: str("ANTHROPIC_API_KEY"),
-  model: str("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
-  maxTokens: num("CLAUDE_MAX_TOKENS", 2000),
+  model: str("ANTHROPIC_MODEL", DEFAULT_CLAUDE_MODEL),
+  maxTokens: num("CLAUDE_MAX_TOKENS", DEFAULT_CLAUDE_MAX_TOKENS),
   timeoutMs: num("CLAUDE_TIMEOUT_MS", 45_000),
   maxRetries: num("CLAUDE_MAX_RETRIES", 3, 0),
   baseBackoffMs: num("CLAUDE_BASE_BACKOFF_MS", 900),
   maxBackoffMs: num("CLAUDE_MAX_BACKOFF_MS", 20_000),
 } as const;
 
+/** Values pasted with their quotes, and a trailing comma when copied out of a JSON file. */
+const pasted = (key: string, fallback = ""): string => {
+  const value = str(key, fallback).replace(/,$/, "");
+  const quoted = /^(["'])([\s\S]*)\1$/.exec(value);
+  return (quoted ? quoted[2] : value).trim() || fallback;
+};
+
 export const GOOGLE_CONFIG = {
-  clientEmail: str("GOOGLE_SERVICE_ACCOUNT_EMAIL"),
-  privateKey: str("GOOGLE_PRIVATE_KEY").replace(/\\n/g, "\n"),
-  impersonatedUser: str("GOOGLE_IMPERSONATED_USER"),
-  sheetId: str("GOOGLE_SHEET_ID"),
-  auditSheetTab: str("GOOGLE_SHEETS_AUDIT_TAB", "Daily Dispatch Audit"),
+  clientEmail: pasted("GOOGLE_SERVICE_ACCOUNT_EMAIL"),
+  // Line breaks arrive as \n, \\n or \r\n depending on where the key was pasted.
+  privateKey: pasted("GOOGLE_PRIVATE_KEY").replace(/\\+r/g, "").replace(/\\+n/g, "\n"),
+  impersonatedUser: pasted("GOOGLE_IMPERSONATED_USER"),
+  // The whole address of the spreadsheet is accepted in place of its id.
+  sheetId: pasted("GOOGLE_SHEET_ID").replace(/^.*\/spreadsheets\/d\/([\w-]+).*$/, "$1"),
+  auditSheetTab: pasted("GOOGLE_SHEETS_AUDIT_TAB", "Daily Dispatch Audit"),
 } as const;
 
 export const SLACK_CONFIG = {
-  arWebhookUrl: str("SLACK_AR_WEBHOOK_URL") || str("SLACK_WEBHOOK_URL"),
-  dispatchWebhookUrl:
-    str("SLACK_DISPATCH_WEBHOOK_URL") || str("SLACK_WEBHOOK_URL"),
+  arWebhookUrl: pasted("SLACK_AR_WEBHOOK_URL") || pasted("SLACK_WEBHOOK_URL"),
+  dispatchWebhookUrl: pasted("SLACK_DISPATCH_WEBHOOK_URL") || pasted("SLACK_WEBHOOK_URL"),
   arChannel: str("SLACK_AR_CHANNEL", "#ar-alerts"),
   dispatchChannel: str("SLACK_DISPATCH_CHANNEL", "#daily-dispatch-log"),
 } as const;
 
+/** Over the limit is treated as unset: a cut-off account number is worse than none. */
+const paymentInstructions = (): string => {
+  const value = str("PAYMENT_INSTRUCTIONS");
+  if (value.length <= 500) return value;
+  console.warn("[config] PAYMENT_INSTRUCTIONS is over 500 characters and is ignored.");
+  return "";
+};
+
 export const WORKFLOW_CONFIG = {
-  arEscalationDays: num("AR_ESCALATION_DAYS", 30),
+  paymentInstructions: paymentInstructions(),
+  reminderAfterDays: num("AR_ESCALATION_DAYS", 30),
   cronSecret: str("CRON_SECRET"),
   draftSenderName: str("GMAIL_DRAFT_SENDER_NAME", "Personal Sedan Services Reservations"),
   gmailUserId: str("GMAIL_USER_ID", "me"),
@@ -105,5 +119,5 @@ export const INTEGRATION_STATUS = {
   ),
   slackAr: Boolean(SLACK_CONFIG.arWebhookUrl),
   slackDispatch: Boolean(SLACK_CONFIG.dispatchWebhookUrl),
-  limoAnywhereSignature: Boolean(LA_CONFIG.webhookSecret),
+  limoAnywhereSignature: Boolean(LIMO_ANYWHERE_CONFIG.webhookSecret),
 } as const;

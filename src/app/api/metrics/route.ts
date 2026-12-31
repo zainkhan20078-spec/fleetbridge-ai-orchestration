@@ -1,6 +1,5 @@
-/** GET /api/metrics — operations KPIs and integration readiness. */
-import { ok } from "@/lib/api";
-import { getDashboardMetrics } from "@/lib/queries";
+import { ok } from "@/lib/http";
+import { getDashboardMetrics } from "@/lib/metrics";
 
 export const dynamic = "force-dynamic";
 
