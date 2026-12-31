@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.2.0] - Unreleased
 
-The project is renamed from FleetBridge to Liveryline. The repository keeps its address. Upgrading from 0.1.0: follow [the steps](docs/deployment.md#upgrading-from-010) and read the lines marked **Breaking**.
+The project is renamed from FleetBridge to Liveryline. The repository moves to `zainkhan20078-spec/liveryline`, and the old address redirects. Upgrading from 0.1.0: follow [the steps](docs/deployment.md#upgrading-from-010) and read the lines marked **Breaking**.
 
 ### Added
 

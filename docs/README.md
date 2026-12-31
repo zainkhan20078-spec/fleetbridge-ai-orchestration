@@ -1,6 +1,6 @@
 # Liveryline documentation
 
-For anyone looking for the right page. Liveryline was previously called FleetBridge, and the repository keeps its old address.
+For anyone looking for the right page. Liveryline was previously called FleetBridge; links to the old repository address redirect here.
 
 | Document | Read it to |
 | --- | --- |

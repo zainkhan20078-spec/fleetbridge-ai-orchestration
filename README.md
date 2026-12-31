@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/actions/workflows/ci.yml"><img src="https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/zainkhan20078-spec/liveryline/actions/workflows/ci.yml"><img src="https://github.com/zainkhan20078-spec/liveryline/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue" alt="License: PolyForm Noncommercial 1.0.0"></a>
 </p>
 
@@ -49,7 +49,7 @@ If Claude, Gmail, Google Sheets or Slack stops accepting calls, the Overview say
 ## Try it
 
 ```bash
-git clone https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration.git liveryline
+git clone https://github.com/zainkhan20078-spec/liveryline.git
 npm --prefix liveryline ci
 npm --prefix liveryline run demo
 ```

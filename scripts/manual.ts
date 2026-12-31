@@ -11,7 +11,7 @@ import { escapeHtml, toHtml, type Crop, type Hooks } from "./manual/markdown";
 
 const ROOT = path.resolve(__dirname, "..");
 const OUTPUT = path.join(ROOT, "docs", "manual", "Liveryline-Manual.pdf");
-const REPOSITORY = "https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/blob/main/";
+const REPOSITORY = "https://github.com/zainkhan20078-spec/liveryline/blob/main/";
 
 type Chapter = {
   key: string;

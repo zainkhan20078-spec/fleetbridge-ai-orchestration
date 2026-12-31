@@ -12,7 +12,7 @@ Liveryline is free for individuals to use for personal, non-commercial purposes 
 
 ## How to ask
 
-[Open an issue](https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/issues/new?title=Commercial%20license%20request) titled "Commercial license request" with:
+[Open an issue](https://github.com/zainkhan20078-spec/liveryline/issues/new?title=Commercial%20license%20request) titled "Commercial license request" with:
 
 1. Your company name
 2. What you want to use and how

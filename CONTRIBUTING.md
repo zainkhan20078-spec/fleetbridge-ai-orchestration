@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports and ideas are welcome through [issues](https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/issues). For security problems, see [SECURITY.md](SECURITY.md) instead.
+Bug reports and ideas are welcome through [issues](https://github.com/zainkhan20078-spec/liveryline/issues). For security problems, see [SECURITY.md](SECURITY.md) instead.
 
 ## Before writing code
 

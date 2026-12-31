@@ -16,11 +16,11 @@
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration.git"
+    "url": "git+https://github.com/zainkhan20078-spec/liveryline.git"
   },
-  "homepage": "https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration#readme",
+  "homepage": "https://github.com/zainkhan20078-spec/liveryline#readme",
   "bugs": {
-    "url": "https://github.com/zainkhan20078-spec/fleetbridge-ai-orchestration/issues"
+    "url": "https://github.com/zainkhan20078-spec/liveryline/issues"
   },
   "engines": {
     "node": ">=22"
